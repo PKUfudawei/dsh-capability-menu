@@ -2,8 +2,10 @@ import { type PolicyOverrides } from './preset-policy.ts';
 import type { CapabilityClass, CapabilitySetConfig } from './policy.ts';
 /** Independent mode policy. Rules are a frozen legacy migration snapshot. */
 export interface ModePolicy {
+    /** Frozen legacy rules used when no explicit mode choice applies. */
     tools?: CapabilitySetConfig;
     skills?: CapabilitySetConfig;
+    /** Live mode choices override the migration snapshot; the two need not match. */
     choices: PolicyOverrides;
 }
 export interface TierState {

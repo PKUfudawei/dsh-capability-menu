@@ -4,52 +4,15 @@
  *
  * @module @daweifu/capability-menu (policy plugin)
  */
+import { type CapabilityClass, type CapabilitySetConfig, type CompiledCapabilityRules } from './policy-rules.ts';
+export { classify, compileSet, compileGlob, parseRule, DEFAULT_META_TOOLS } from './policy-rules.ts';
+export type { CapabilityClass, CapabilitySetConfig, CompiledCapabilityRules, PolicyRule, MatchTarget, } from './policy-rules.ts';
 import type { Context } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 import type { PromptAssembly, PromptPresentation } from '@deepseek-ai/dsh-system-prompt';
 import { type PolicyContext, type PolicyOverrides } from './preset-policy.ts';
 import { type CapabilityKind } from './registry.ts';
 import { type McpInput, type McpLocation, type McpUpdateInput, type SkillLocation, type SkillUpdateStatus } from './locations.ts';
-/**
- * Canonical policy classes, mirroring the registry's `CapabilityKind`.
- *
- * - `resident`: the capability is on the dsh-native exposure surface — tools in
- *   the step's request `tools` payload, skills in the
- *   `<available_skills>` catalog — so the model can call/load it single-hop.
- * - `on-demand`: absent from the native surface but discoverable in the
- *   persistent meta registry; the model reaches it via `meta_search` then
- *   `meta_invoke` (catalog-resident, load/execute on demand).
- * - `disabled`: neither resident nor discoverable nor executable.
- */
-export type CapabilityClass = 'resident' | 'on-demand' | 'disabled';
-/**
- * A single classify rule: an exact name or a `*`-glob pattern.
- * A pattern matches a capability id (`mcp__<server>__<raw>`, a native tool
- * name, or a bare skill name) or a server name (`server:<name>`).
- */
-export interface PolicyRule {
-    /** Whether the rule is a literal exact name (`*` free) or a glob pattern. */
-    readonly wildcard: boolean;
-    /** The normalized pattern/literal this rule represents. */
-    readonly pattern: string;
-    /** When non-empty, this rule only applies to the given capability kind. */
-    readonly kind?: CapabilityKind;
-    /** When `'server'`, the pattern is matched against the server name only. */
-    readonly target: 'id' | 'server';
-}
-/**
- * Per-kind explicit configuration. `resident`/`on-demand`/`disabled` are
- * ordered lists of exact-name / glob rules. Empty lists mean "nothing
- * explicitly classified", so the default (`resident`) applies.
- */
-export interface CapabilitySetConfig {
-    /** Explicitly-Resident rule list (exact name or glob). */
-    resident?: string[];
-    /** Explicitly-On-demand rule list (exact name or glob). */
-    'on-demand'?: string[];
-    /** Explicitly-Disabled rule list (exact name or glob); wins over everything. */
-    disabled?: string[];
-}
 /** Resident / On-demand / Disabled projection policy configuration. */
 export interface Config {
     /** Tool classification: `tools.resident` / `tools.on-demand` / `tools.disabled`. */
@@ -77,49 +40,6 @@ export interface Config {
 }
 /** Validate and default the policy configuration. */
 export declare const Config: z<Config>;
-export declare const DEFAULT_META_TOOLS: readonly ["meta_search", "meta_invoke"];
-/**
- * Convert a user-facing rule string into a normalized {@link PolicyRule}.
- * - `server:<name>` → server-targeted rule (`target: 'server'`).
- * - `server:<name>:*` → server-targeted glob over that server's tools.
- * - contains `*` → glob (target `id`).
- * - otherwise → literal exact name.
- */
-export declare function parseRule(rule: string): PolicyRule;
-/** Compile a `*`-glob into a RegExp (escaped, `*` → `.*`). */
-export declare function compileGlob(pattern: string): RegExp;
-/** A compiled rule set for one capability kind. */
-export interface CompiledCapabilityRules {
-    readonly resident: readonly PolicyRule[];
-    readonly onDemand: readonly PolicyRule[];
-    readonly disabled: readonly PolicyRule[];
-}
-/** Compile a {@link CapabilitySetConfig} into fast-matchable rules. */
-export declare function compileSet(set?: CapabilitySetConfig): CompiledCapabilityRules;
-/** Candidate fields a rule is matched against. */
-export interface MatchTarget {
-    /** Capability id: `mcp__<server>__<raw>`, a native tool name, or a bare skill name. */
-    readonly id: string;
-    /** Model-facing name (for skills it equals the id; for MCP tools the public `mcp__...` name). */
-    readonly name: string;
-    /** Server name for tools; undefined for skills. */
-    readonly server?: string;
-    /** Capability kind. */
-    readonly kind: CapabilityKind;
-    /** Rule kind the candidates belong to (mirrors `kind` for tool/skill rule sets). */
-    readonly ruleKind: CapabilityKind;
-}
-/**
- * Classify a capability against compiled rules. Priority (hit stops the walk):
- * disabled-exact > disabled-wildcard > resident-exact > on-demand-exact >
- * resident-wildcard > on-demand-wildcard > default (resident). `disabled` is a
- * control decision, so it beats an explicit `resident` rule. Within
- * resident/on-demand an exact name beats a wildcard, so the management UI can
- * pin a single capability to a class even when a broader wildcard rule says
- * otherwise (e.g. `tools.resident: ['mcp__gongfeng__*']` must not silently win
- * over an explicit per-tool `on-demand` rule).
- */
-export declare function classify(compiled: CompiledCapabilityRules, target: MatchTarget, metaTools?: ReadonlySet<string> | readonly string[]): CapabilityClass;
 /**
  * One capability's classification, as surfaced to a management UI.
  * `class` is the machine-facing value; `classLabel` is a human-friendly
@@ -180,18 +100,19 @@ export interface CapabilityPolicyService {
     metaTools(): readonly string[];
     /** Resolve a capability's id to a class; pass `kind` to disambiguate a bare name. */
     classifyCapability(id: string, kind?: CapabilityKind, context?: PolicyContext): CapabilityClass;
-    /** Rules resident for the registry/other consumers. */
+    /** Compiled legacy global rules; use classifyCapability for a mode's effective tier. */
     toolRules(): CompiledCapabilityRules;
     skillRules(): CompiledCapabilityRules;
-    /** Current (resolved) policy config. */
+    /** Explicit choices for a mode, or legacy global choices for an empty preset. */
     getOverrides(preset: string): PolicyOverrides;
     setOverrides(preset: string, changes: {
         kind: 'tools' | 'skills' | 'servers';
         id: string;
         tier: CapabilityClass | null;
     }[]): Promise<void>;
+    /** Legacy global config, isolated from independent mode policies. */
     getConfig(): Config;
-    /** Replace a subset of the policy config and recompile rules immediately. */
+    /** Update legacy global rules; mode edits use setOverrides instead. */
     updateConfig(partial: Partial<Config>): Promise<void>;
     /**
      * Classify every capability currently indexed by `ctx.capability` (the
