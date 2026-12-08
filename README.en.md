@@ -108,7 +108,7 @@ Scope and exceptions:
 
 - **Tool scope**: MCP tools and cataloged DSH native tools support all three tiers. Native tools use the `built-in` group, so MCP servers cannot use that name.
 - **Fixed tools**: `meta_search` and `meta_invoke` remain Resident; Code Mode's `run_code` is outside this plugin's catalog and menu.
-- **MCP instructions**: When a server has tools and all are Disabled, its shared instructions are hidden. They remain visible if MCP resources are still available, and return when tools are re-enabled.
+- **MCP instructions**: When a server has tools and all are Disabled in the current mode, its shared instructions are hidden even if shared MCP resource tools remain enabled. Re-enabling any tool as Resident or On-demand restores the instructions. Resource-only servers and servers with no current tools retain their instructions; resource access remains governed by the shared resource tools' own tiers.
 
 ### Policy storage
 

@@ -31,7 +31,7 @@ export async function assembleForStep(ctx: Context, agent: Agent = { id: 'test-a
     signal: new AbortController().signal,
   })
   try {
-    return await ctx.systemPrompt.assemble({ scope: agent, toolSet })
+    return await ctx.systemPrompt.assemble({ agent, scope: agent, toolSet })
   } finally {
     toolSet.dispose()
   }

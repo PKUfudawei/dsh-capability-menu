@@ -304,19 +304,54 @@ describe('capability-menu-policy plugin', () => {
     }
   })
 
-  it('preserves MCP instructions while shared resource access remains enabled', async () => {
-    const ctx = await setup({ tools: { disabled: ['mcp__alpha__*'] } })
+  it('hides disabled server instructions even while shared resource access remains enabled', async () => {
+    const ctx = await setup()
     try {
       registerMcpInstructions(ctx, 'alpha')
+      registerMcpInstructions(ctx, 'resource-only')
       registerTool(ctx, 'mcp__alpha__read')
       const resourceTools = ['list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource']
       for (const name of resourceTools) registerTool(ctx, name)
       ctx.systemPrompt.section({ name: 'mcp-resource-servers', order: 0, text: 'Resource access remains available.' })
+      for (const tier of ['resident', 'on-demand', 'disabled']) {
+        await ctx.capabilityPolicy.updateConfig({ tools: {
+          disabled: ['mcp__alpha__*', ...(tier === 'disabled' ? resourceTools : [])],
+          ...(tier === 'disabled' ? {} : { [tier]: resourceTools }),
+        } })
+        const assembly = await assembleForStep(ctx)
+        expect(renderPrompt(assembly)).not.toContain('alpha instructions')
+        expect(renderPrompt(assembly)).toContain('resource-only instructions')
+        expect(assembly.sections.find(section => section.name === 'mcp-resource-servers')?.text).toBe('Resource access remains available.')
+      }
+      await ctx.capabilityPolicy.updateConfig({ tools: { resident: ['mcp__alpha__read'] } })
       expect(renderPrompt(await assembleForStep(ctx))).toContain('alpha instructions')
-      await ctx.capabilityPolicy.updateConfig({ tools: { disabled: ['mcp__alpha__*'], 'on-demand': resourceTools } })
-      expect(renderPrompt(await assembleForStep(ctx))).toContain('alpha instructions')
-      await ctx.capabilityPolicy.updateConfig({ tools: { disabled: ['mcp__alpha__*', ...resourceTools] } })
-      expect(renderPrompt(await assembleForStep(ctx))).not.toContain('alpha instructions')
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('projects MCP instructions from the calling mode while resource tools are registered', async () => {
+    const ctx = await setup({}, {}, ['standard', 'other'])
+    const agent = (preset: string) => ({ id: preset, session: { header: { agentPreset: preset } } }) as Parameters<typeof assembleForStep>[1]
+    try {
+      registerMcpInstructions(ctx, 'alpha')
+      registerTool(ctx, 'mcp__alpha__read')
+      registerTool(ctx, 'mcp__alpha__write')
+      registerTool(ctx, 'list_mcp_resources')
+      ctx.systemPrompt.section({ name: 'mcp-resource-servers', order: 0, text: 'Resource access remains available.' })
+      await ctx.capabilityPolicy.setOverrides('standard', [
+        { kind: 'tools', id: 'mcp__alpha__read', tier: 'disabled' },
+        { kind: 'tools', id: 'mcp__alpha__write', tier: 'disabled' },
+      ])
+      const disabled = await assembleForStep(ctx, agent('standard'))
+      expect(disabled.tools.some(tool => tool.name.startsWith('mcp__alpha__'))).toBe(false)
+      expect(renderPrompt(disabled)).not.toContain('alpha instructions')
+      expect(renderPrompt(await assembleForStep(ctx, agent('other')))).toContain('alpha instructions')
+
+      await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__alpha__read', tier: 'on-demand' }])
+      const onDemand = await assembleForStep(ctx, agent('standard'))
+      expect(onDemand.tools.some(tool => tool.name.startsWith('mcp__alpha__'))).toBe(false)
+      expect(renderPrompt(onDemand)).toContain('alpha instructions')
     } finally {
       await ctx.fiber.dispose()
     }
