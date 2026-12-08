@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TYPERT_REMOTE } from '../src/client/remote.ts'
+import { CapabilityPolicyGateway } from '../src/server/remote.ts'
 import {
   HOST_FACE_NAMESPACE,
   HOST_FACE_PACKAGE,
@@ -37,6 +38,13 @@ function hostWireTable() {
 }
 
 describe('capabilityPolicy host face', () => {
+  it('exposes exactly the implemented gateway methods', () => {
+    const methods = Object.getOwnPropertyNames(CapabilityPolicyGateway.prototype)
+      .filter(name => name !== 'constructor')
+      .sort()
+    expect([...hostWireTable().keys()].sort()).toEqual(methods)
+  })
+
   it('registers the wire namespace the browser face calls', () => {
     expect(hostFace.package).toBe(HOST_FACE_PACKAGE)
     expect(hostFace.package).toBe(TYPERT_REMOTE.package)

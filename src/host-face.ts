@@ -30,8 +30,8 @@
  * whether the panel can reach the host stops depending on who won the startup
  * race.
  *
- * The wire metadata mirrors the browser face in `src/client/remote.ts`; keep the
- * two tables in step (`tests/host-face.spec.ts` fails when they drift). The
+ * Wire names and parameter optionality come from `capability-rpc.ts`, shared
+ * with the browser face. The
  * codecs are deliberately pass-through: the gateway decodes arguments with
  * `codec.create().parse(value)` and encodes a strict result with
  * `codec.encode?.(value) ?? value`, while the real argument and result types are
@@ -43,6 +43,7 @@
 // Imported for the module augmentation below: a `declare module` that does not
 // resolve its target through a real import is treated as an ambient declaration
 // and shadows the whole cordis module instead of extending it.
+import { CAPABILITY_RPC_METHODS } from './capability-rpc.ts'
 import type { Context } from '@deepseek-ai/cordis'
 
 /** Package that owns this face — must equal the package the manifest is registered for. */
@@ -131,43 +132,6 @@ function jsonParameter(wire: string, optional: boolean): HostFaceParameter {
   }
 }
 
-/**
- * The gateway's Remote surface: `[method, required wire fields, optional wire
- * fields]`, in the same order as `src/server/remote.ts` and
- * `src/client/remote.ts`.
- */
-const METHODS: ReadonlyArray<readonly [string, readonly string[], readonly string[]]> = [
-  ['checkSelfUpdate', [], []],
-  ['installSelfUpdate', ['version'], []],
-  ['switchSelfToNpm', ['version'], []],
-  ['classifyAll', [], ['preset']],
-  ['setPolicyChoices', ['preset', 'changes'], []],
-  ['getDiagnostics', [], []],
-  ['refresh', [], []],
-  ['getDetail', ['id'], ['preset']],
-  ['getSearchMetadata', ['id', 'kind'], []],
-  ['updateSearchMetadata', ['input'], []],
-  ['updateSummaryMaxChars', ['value'], []],
-  ['listSkillDir', ['id'], ['relPath']],
-  ['readSkillFile', ['id', 'relPath'], []],
-  ['getCatalogDocs', [], ['preset']],
-  ['listLocations', [], []],
-  ['addLocation', ['input'], []],
-  ['removeLocation', ['id'], []],
-  ['updateLocation', ['id', 'input'], []],
-  ['listSkillLocations', [], []],
-  ['addSkillLocation', ['dir'], ['projectPath']],
-  ['importSkillFromGitHub', ['url'], ['projectPath']],
-  ['removeSkillLocation', ['name'], ['entryDir']],
-  ['adoptSkillLocation', ['name'], []],
-  ['updateSkillLocation', ['name', 'dir'], ['entryDir']],
-  ['checkSkillUpdate', ['name'], ['entryDir']],
-  ['associateGitHubSkillSource', ['name', 'url'], ['entryDir']],
-  ['dissociateGitHubSkillSource', ['name'], ['entryDir']],
-  ['updateSkillFromGitHub', ['name'], ['entryDir']],
-  ['catalogVersion', [], []],
-]
-
 /** Build the host face for the `capabilityPolicy` namespace. */
 export function capabilityPolicyHostFace(): TypertHostFace {
   return {
@@ -176,15 +140,15 @@ export function capabilityPolicyHostFace(): TypertHostFace {
     // Every codec travels with its invocation, so there is no `<package>#<name>`
     // schema for the registry to resolve.
     schemas: [],
-    invocations: METHODS.map(([method, required, optional]) => ({
+    invocations: CAPABILITY_RPC_METHODS.map(([method, required, optional]) => ({
       id: `${HOST_FACE_PACKAGE}#${HOST_FACE_NAMESPACE}/${method}`,
       service: HOST_FACE_SERVICE,
       namespace: HOST_FACE_NAMESPACE,
       method,
       invocation: { kind: 'direct' as const },
       parameters: [
-        ...required.map((wire) => jsonParameter(wire, false)),
-        ...optional.map((wire) => jsonParameter(wire, true)),
+        ...required.map(wire => jsonParameter(wire, false)),
+        ...optional.map(wire => jsonParameter(wire, true)),
       ],
       result: passThroughCodec(`${HOST_FACE_PACKAGE}#${HOST_FACE_NAMESPACE}/${method}:result`),
     })),

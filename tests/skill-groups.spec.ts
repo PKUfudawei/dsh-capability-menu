@@ -15,7 +15,7 @@ import {
   searchableText,
   splitSkillGroups,
 } from '../src/client/skillGroups.ts'
-import type { CapabilityRow } from '../src/client/store.ts'
+import type { CapabilityRow } from '../src/client/catalog-client.ts'
 
 function skill(name: string, extra: Partial<CapabilityRow> = {}): CapabilityRow {
   return { id: name, kind: 'skill', name, class: 'resident', mandatory: false, ...extra }

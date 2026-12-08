@@ -15,14 +15,14 @@
  * second enable switch here.
  */
 import { useCallback, useMemo, useState } from 'react'
-import type { CapabilityKey } from './CapabilitySection.tsx'
+import type { CapabilityKey } from './capability-ui.ts'
 import {
   unwrapMessage,
   type CapabilityPolicyRemote,
   type McpLocation,
   type McpUpdateInput,
   type SkillLocation,
-} from './store.ts'
+} from './catalog-client.ts'
 
 export type Translate = (key: CapabilityKey, params?: Record<string, unknown>) => string
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { skillUpdateError, matchesSkillCheck } from '../src/client/skillUpdatePresentation.ts'
 import { compileNameFilter, filterRows } from '../src/client/skillGroups.ts'
-import type { CapabilityRow, SkillLocation } from '../src/client/store.ts'
+import type { CapabilityRow, SkillLocation } from '../src/client/catalog-client.ts'
 
 describe('Skill update search scope', () => {
   const entry: SkillLocation = { name: 'alpha', skillName: 'alpha', path: '/home/skills/alpha', target: '/sources/alpha', root: 'user', entryDir: '/home/skills', valid: true, linked: true }

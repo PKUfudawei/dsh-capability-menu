@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { createRemoteMount } from './remote-mount.ts'
 import { PresetPolicySaves } from './preset-policy-saves.ts'
 import { ModeNames } from './mode-names.ts'
-import { unwrap } from './store.ts'
+import { unwrap } from './catalog-client.ts'
 import type { SessionSource } from './current-preset.ts'
 import { installSettingsNavIcon } from './settings-nav-icon.ts'
 import { TYPERT_REMOTE } from './remote.ts'
@@ -23,7 +23,7 @@ import { CapabilitySection, type CapabilitySectionInjected, type CapabilityKey }
 
 export type { CapabilitySectionInjected, CapabilitySectionProps } from './CapabilitySection.tsx'
 export type { CapabilityKey } from './CapabilitySection.tsx'
-export type { CapabilityRow, CapabilitySnapshot, CapabilityPolicyRemote } from './store.ts'
+export type { CapabilityRow, CapabilitySnapshot, CapabilityPolicyRemote } from './catalog-client.ts'
 
 /** Dictionary namespace owned by this plugin. */
 const NS = 'settings.capability'
@@ -453,7 +453,7 @@ export function apply(ctx: ClientContext): void {
   const remoteMount = createRemoteMount(
     () => ctx.remote.$mount(TYPERT_REMOTE),
     // Resolve by key: property access would require injecting our own namespace.
-    () => (ctx.get as (key: string) => unknown)('remote.capabilityPolicy') as import('./store.ts').CapabilityPolicyRemote,
+    () => (ctx.get as (key: string) => unknown)('remote.capabilityPolicy') as import('./catalog-client.ts').CapabilityPolicyRemote,
   )
   ctx.effect(() => remoteMount.dispose, 'capability-menu: remote mount')
   const sessions = (ctx.get('sessions') as unknown as { list: SessionSource }).list

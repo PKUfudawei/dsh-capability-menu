@@ -1,5 +1,5 @@
 import { PolicySaveQueue } from './policy-save-queue.ts'
-import { unwrap, type CapabilityPolicyRemote } from './store.ts'
+import { unwrap, type CapabilityPolicyRemote } from './catalog-client.ts'
 
 /** Plugin-owned queues outlive panels and navigation. Every write captures its preset. */
 export class PresetPolicySaves {

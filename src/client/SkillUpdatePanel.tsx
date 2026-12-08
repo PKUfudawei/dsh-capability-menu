@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { CapabilityPolicyRemote, CapabilityRow, SkillLocation, SkillUpdateStatus } from './store.ts'
-import { unwrap } from './store.ts'
+import type { CapabilityPolicyRemote, CapabilityRow, SkillLocation, SkillUpdateStatus } from './catalog-client.ts'
+import { unwrap } from './catalog-client.ts'
 import { runSkillUpdateBatch } from './skillUpdateBatch.ts'
 import { skillUpdateError, matchesSkillCheck } from './skillUpdatePresentation.ts'
-import type { CapabilityKey } from './CapabilitySection.tsx'
+import type { CapabilityKey } from './capability-ui.ts'
 
 interface Row {
   entry: SkillLocation

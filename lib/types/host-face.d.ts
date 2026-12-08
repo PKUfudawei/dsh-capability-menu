@@ -30,8 +30,8 @@
  * whether the panel can reach the host stops depending on who won the startup
  * race.
  *
- * The wire metadata mirrors the browser face in `src/client/remote.ts`; keep the
- * two tables in step (`tests/host-face.spec.ts` fails when they drift). The
+ * Wire names and parameter optionality come from `capability-rpc.ts`, shared
+ * with the browser face. The
  * codecs are deliberately pass-through: the gateway decodes arguments with
  * `codec.create().parse(value)` and encodes a strict result with
  * `codec.encode?.(value) ?? value`, while the real argument and result types are
