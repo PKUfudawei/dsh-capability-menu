@@ -8,10 +8,8 @@
  * plugin mounts via `ctx.remote.$mount(...)`.
  */
 import { z } from 'zod'
-import type {
-  RemoteResult,
-  TypertRemoteContribution,
-} from '@deepseek-ai/dsh-typert-protocol'
+import { CAPABILITY_RPC_METHODS, type CapabilityRpcMethod } from '../capability-rpc.ts'
+import type { RemoteResult, TypertRemoteContribution } from '@deepseek-ai/dsh-typert-protocol'
 import type { CapabilityDiagnostics } from '../registry.ts'
 export type { CapabilityDiagnostics } from '../registry.ts'
 export type { SearchMetadata, SearchMetadataUpdate } from '../registry.ts'
@@ -23,7 +21,11 @@ function strictCodec(typeSymbol: string, schema: { parse(value: unknown): unknow
 }
 
 /** Explicit tier edit within one mode. */
-export interface PolicyChoice { kind: 'tools' | 'skills'; id: string; tier: 'resident' | 'on-demand' | 'disabled' }
+export interface PolicyChoice {
+  kind: 'tools' | 'skills'
+  id: string
+  tier: 'resident' | 'on-demand' | 'disabled'
+}
 export interface CapabilityRow {
   readonly policySource?: string
   readonly id: string
@@ -106,7 +108,13 @@ export interface ToolDetail {
   readonly skillContent?: string
   readonly parameters: Record<string, unknown>
   readonly output?: Record<string, unknown>
-  readonly origin: { readonly provider: string; readonly serverName?: string; readonly path?: string; readonly source?: string; readonly preset?: string }
+  readonly origin: {
+    readonly provider: string
+    readonly serverName?: string
+    readonly path?: string
+    readonly source?: string
+    readonly preset?: string
+  }
   readonly tags: readonly string[]
   readonly stats: {
     readonly uses: number
@@ -268,12 +276,16 @@ const catalogDocs$schema = z.object({
   policyYaml: z.string().readonly(),
   summaryMaxChars: z.number().readonly(),
   searchSettingsEnabled: z.boolean().readonly(),
-  onDemand: z.array(z.object({
-    id: z.string().readonly(),
-    kind: z.union([z.literal('tool'), z.literal('skill')]).readonly(),
-    summary: z.string().readonly(),
-    server: z.string().optional().readonly(),
-  })).readonly(),
+  onDemand: z
+    .array(
+      z.object({
+        id: z.string().readonly(),
+        kind: z.union([z.literal('tool'), z.literal('skill')]).readonly(),
+        summary: z.string().readonly(),
+        server: z.string().optional().readonly(),
+      }),
+    )
+    .readonly(),
 })
 
 const toolDetail$schema = z.object({
@@ -286,21 +298,25 @@ const toolDetail$schema = z.object({
   skillContent: z.string().optional().readonly(),
   parameters: z.record(z.string(), z.unknown()).readonly(),
   output: z.record(z.string(), z.unknown()).optional().readonly(),
-  origin: z.object({
-    provider: z.string().readonly(),
-    serverName: z.string().optional().readonly(),
-    path: z.string().optional().readonly(),
-    source: z.string().optional().readonly(),
-    preset: z.string().optional().readonly(),
-  }).readonly(),
+  origin: z
+    .object({
+      provider: z.string().readonly(),
+      serverName: z.string().optional().readonly(),
+      path: z.string().optional().readonly(),
+      source: z.string().optional().readonly(),
+      preset: z.string().optional().readonly(),
+    })
+    .readonly(),
   tags: z.array(z.string()).readonly(),
-  stats: z.object({
-    uses: z.number().readonly(),
-    successes: z.number().readonly(),
-    failures: z.number().readonly(),
-    totalMs: z.number().readonly(),
-    lastUsedAt: z.number().optional().readonly(),
-  }).readonly(),
+  stats: z
+    .object({
+      uses: z.number().readonly(),
+      successes: z.number().readonly(),
+      failures: z.number().readonly(),
+      totalMs: z.number().readonly(),
+      lastUsedAt: z.number().optional().readonly(),
+    })
+    .readonly(),
 })
 
 const searchMetadata$schema = z.object({
@@ -317,394 +333,280 @@ const searchMetadataUpdate$schema = z.object({
   description: z.string(),
 })
 
+const choiceSchema = z.object({
+  kind: z.enum(['tools', 'skills']),
+  id: z.string().min(1),
+  tier: z.enum(['resident', 'on-demand', 'disabled']),
+})
 
-const choiceSchema = z.object({ kind: z.enum(['tools','skills']), id: z.string().min(1), tier: z.enum(['resident','on-demand','disabled']) })
+/** Typed browser calls; optional compatibility methods are selected by the UI adapter. */
+export interface CapabilityPolicyMethods {
+  checkSelfUpdate: () => Promise<RemoteResult<SelfUpdateStatus>>
+  installSelfUpdate: (version: string) => Promise<RemoteResult<void>>
+  switchSelfToNpm: (version: string) => Promise<RemoteResult<void>>
+  setPolicyChoices: (preset: string, changes: PolicyChoice[]) => Promise<RemoteResult<void>>
+  classifyAll: (preset?: string) => Promise<RemoteResult<CapabilityRow[]>>
+  getDiagnostics: () => Promise<RemoteResult<CapabilityDiagnostics>>
+  refresh: () => Promise<RemoteResult<void>>
+  catalogVersion: () => Promise<RemoteResult<number>>
+  listSkillDir: (id: string, relPath?: string) => Promise<RemoteResult<SkillFileEntry[] | undefined>>
+  readSkillFile: (id: string, relPath: string) => Promise<RemoteResult<string | undefined>>
+  getDetail: (id: string, preset?: string) => Promise<RemoteResult<ToolDetail | undefined>>
+  getSearchMetadata: (id: string, kind: 'tool' | 'skill') => Promise<RemoteResult<SearchMetadata | undefined>>
+  updateSearchMetadata: (input: SearchMetadataUpdate) => Promise<RemoteResult<void>>
+  updateSummaryMaxChars: (value: number) => Promise<RemoteResult<void>>
+  getCatalogDocs: (preset?: string) => Promise<RemoteResult<CatalogDocs>>
+  listLocations: () => Promise<RemoteResult<McpLocation[]>>
+  addLocation: (input: McpInput) => Promise<RemoteResult<string>>
+  removeLocation: (id: string) => Promise<RemoteResult<boolean>>
+  updateLocation: (id: string, input: McpUpdateInput) => Promise<RemoteResult<boolean>>
+  listSkillLocations: () => Promise<RemoteResult<SkillLocation[]>>
+  addSkillLocation: (dir: string, projectPath?: string) => Promise<RemoteResult<string>>
+  importSkillFromGitHub: (url: string, projectPath?: string) => Promise<RemoteResult<string>>
+  removeSkillLocation: (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>
+  adoptSkillLocation: (name: string) => Promise<RemoteResult<string>>
+  updateSkillLocation: (name: string, dir: string, entryDir?: string) => Promise<RemoteResult<boolean>>
+  dissociateGitHubSkillSource: (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>
+  checkSkillUpdate: (name: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>
+  associateGitHubSkillSource: (name: string, url: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>
+  updateSkillFromGitHub: (name: string, entryDir?: string) => Promise<RemoteResult<{ revision: string }>>
+}
+
+type CapabilityPolicyRoutes = {
+  [K in keyof CapabilityPolicyMethods as `capabilityPolicy/${K}`]: CapabilityPolicyMethods[K]
+}
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
-  interface TypertRemoteNamespace$6361706162696c697479506f6c696379 {
-    checkSelfUpdate: () => Promise<RemoteResult<SelfUpdateStatus>>
-    installSelfUpdate: (version: string) => Promise<RemoteResult<void>>
-    switchSelfToNpm: (version: string) => Promise<RemoteResult<void>>
-    setPolicyChoices: (preset: string, changes: PolicyChoice[]) => Promise<RemoteResult<void>>
-    classifyAll: (preset?: string) => Promise<RemoteResult<CapabilityRow[]>>
-    getDiagnostics: () => Promise<RemoteResult<CapabilityDiagnostics>>
-    refresh: () => Promise<RemoteResult<void>>
-    catalogVersion: () => Promise<RemoteResult<number>>
-    listSkillDir: (id: string, relPath?: string) => Promise<RemoteResult<SkillFileEntry[] | undefined>>
-    readSkillFile: (id: string, relPath: string) => Promise<RemoteResult<string | undefined>>
-    getDetail: (id: string, preset?: string) => Promise<RemoteResult<ToolDetail | undefined>>
-    getSearchMetadata: (id: string, kind: 'tool' | 'skill') => Promise<RemoteResult<SearchMetadata | undefined>>
-    updateSearchMetadata: (input: SearchMetadataUpdate) => Promise<RemoteResult<void>>
-    updateSummaryMaxChars: (value: number) => Promise<RemoteResult<void>>
-    getCatalogDocs: (preset?: string) => Promise<RemoteResult<CatalogDocs>>
-    listLocations: () => Promise<RemoteResult<McpLocation[]>>
-    addLocation: (input: McpInput) => Promise<RemoteResult<string>>
-    removeLocation: (id: string) => Promise<RemoteResult<boolean>>
-    updateLocation: (id: string, input: McpUpdateInput) => Promise<RemoteResult<boolean>>
-    listSkillLocations: () => Promise<RemoteResult<SkillLocation[]>>
-    addSkillLocation: (dir: string, projectPath?: string) => Promise<RemoteResult<string>>
-    importSkillFromGitHub: (url: string, projectPath?: string) => Promise<RemoteResult<string>>
-    removeSkillLocation: (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>
-    adoptSkillLocation: (name: string) => Promise<RemoteResult<string>>
-    updateSkillLocation: (name: string, dir: string, entryDir?: string) => Promise<RemoteResult<boolean>>
-    dissociateGitHubSkillSource: (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>
-    checkSkillUpdate: (name: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>
-    associateGitHubSkillSource: (name: string, url: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>
-    updateSkillFromGitHub: (name: string, entryDir?: string) => Promise<RemoteResult<{ revision: string }>>
-  }
-  interface TypertRemoteMap {
-    'capabilityPolicy/checkSelfUpdate': () => Promise<RemoteResult<SelfUpdateStatus>>
-    'capabilityPolicy/installSelfUpdate': (version: string) => Promise<RemoteResult<void>>
-    'capabilityPolicy/switchSelfToNpm': (version: string) => Promise<RemoteResult<void>>
-    'capabilityPolicy/setPolicyChoices': (preset: string, changes: PolicyChoice[]) => Promise<RemoteResult<void>>
-    'capabilityPolicy/classifyAll': (preset?: string) => Promise<RemoteResult<CapabilityRow[]>>
-    'capabilityPolicy/getDiagnostics': () => Promise<RemoteResult<CapabilityDiagnostics>>
-    'capabilityPolicy/refresh': () => Promise<RemoteResult<void>>
-    'capabilityPolicy/catalogVersion': () => Promise<RemoteResult<number>>
-    'capabilityPolicy/listSkillDir': (id: string, relPath?: string) => Promise<RemoteResult<SkillFileEntry[] | undefined>>
-    'capabilityPolicy/readSkillFile': (id: string, relPath: string) => Promise<RemoteResult<string | undefined>>
-    'capabilityPolicy/getDetail': (id: string, preset?: string) => Promise<RemoteResult<ToolDetail | undefined>>
-    'capabilityPolicy/getSearchMetadata': (id: string, kind: 'tool' | 'skill') => Promise<RemoteResult<SearchMetadata | undefined>>
-    'capabilityPolicy/updateSearchMetadata': (input: SearchMetadataUpdate) => Promise<RemoteResult<void>>
-    'capabilityPolicy/updateSummaryMaxChars': (value: number) => Promise<RemoteResult<void>>
-    'capabilityPolicy/getCatalogDocs': (preset?: string) => Promise<RemoteResult<CatalogDocs>>
-    'capabilityPolicy/listLocations': () => Promise<RemoteResult<McpLocation[]>>
-    'capabilityPolicy/addLocation': (input: McpInput) => Promise<RemoteResult<string>>
-    'capabilityPolicy/removeLocation': (id: string) => Promise<RemoteResult<boolean>>
-    'capabilityPolicy/updateLocation': (id: string, input: McpUpdateInput) => Promise<RemoteResult<boolean>>
-    'capabilityPolicy/listSkillLocations': () => Promise<RemoteResult<SkillLocation[]>>
-    'capabilityPolicy/addSkillLocation': (dir: string, projectPath?: string) => Promise<RemoteResult<string>>
-    'capabilityPolicy/importSkillFromGitHub': (url: string, projectPath?: string) => Promise<RemoteResult<string>>
-    'capabilityPolicy/removeSkillLocation': (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>
-    'capabilityPolicy/adoptSkillLocation': (name: string) => Promise<RemoteResult<string>>
-    'capabilityPolicy/updateSkillLocation': (name: string, dir: string, entryDir?: string) => Promise<RemoteResult<boolean>>
-    'capabilityPolicy/dissociateGitHubSkillSource': (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>
-    'capabilityPolicy/checkSkillUpdate': (name: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>
-    'capabilityPolicy/associateGitHubSkillSource': (name: string, url: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>
-    'capabilityPolicy/updateSkillFromGitHub': (name: string, entryDir?: string) => Promise<RemoteResult<{ revision: string }>>
-  }
-  interface TypertRemoteNamespaceMap {
-    'capabilityPolicy': TypertRemoteNamespace$6361706162696c697479506f6c696379
+  interface TypertRemoteNamespace$6361706162696c697479506f6c696379 extends CapabilityPolicyMethods {}
+  interface TypertRemoteMap extends CapabilityPolicyRoutes {}
+}
+
+/** Build wire metadata from the same parameter list the host registers. */
+function remoteDescriptor(
+  method: CapabilityRpcMethod,
+  codecs: Record<string, ReturnType<typeof strictCodec>>,
+  result: ReturnType<typeof strictCodec>,
+): TypertRemoteContribution['descriptors'][number] {
+  const [, required, optional] = CAPABILITY_RPC_METHODS.find(row => row[0] === method)!
+  return {
+    id: `@daweifu/capability-menu#capabilityPolicy/${method}`,
+    service: 'capabilityPolicy',
+    namespace: 'capabilityPolicy',
+    method,
+    invocation: { kind: 'direct' },
+    parameters: [...required, ...optional].map(name => {
+      const codec = codecs[name]
+      if (!codec) throw new Error(`Missing capabilityPolicy codec: ${method}.${name}`)
+      return {
+        name,
+        wire: name,
+        source: 'json' as const,
+        codec,
+        ...((optional as readonly string[]).includes(name) ? { acceptsUndefined: true as const } : {}),
+      }
+    }),
+    result,
   }
 }
 
 export const TYPERT_REMOTE: TypertRemoteContribution = {
   package: '@daweifu/capability-menu',
   descriptors: [
-    { id: '@daweifu/capability-menu#capabilityPolicy/setPolicyChoices', service: 'capabilityPolicy', namespace: 'capabilityPolicy', method: 'setPolicyChoices', invocation: { kind: 'direct' }, parameters: [{name: 'preset', wire: 'preset', source: 'json', codec: strictCodec('preset', z.string())},{name: 'changes', wire: 'changes', source: 'json', codec: strictCodec('changes', z.array(choiceSchema))}], result: strictCodec('setPolicyChoices', z.void()) },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/checkSelfUpdate',
-      service: 'capabilityPolicy', namespace: 'capabilityPolicy', method: 'checkSelfUpdate',
-      invocation: { kind: 'direct' }, parameters: [],
-      result: strictCodec('SelfUpdateStatus', selfUpdateStatus$schema),
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/installSelfUpdate',
-      service: 'capabilityPolicy', namespace: 'capabilityPolicy', method: 'installSelfUpdate',
-      invocation: { kind: 'direct' },
-      parameters: [{ name: 'version', wire: 'version', source: 'json', codec: strictCodec('string', z.string()) }],
-      result: strictCodec('void', z.undefined()),
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/switchSelfToNpm',
-      service: 'capabilityPolicy', namespace: 'capabilityPolicy', method: 'switchSelfToNpm',
-      invocation: { kind: 'direct' },
-      parameters: [{ name: 'version', wire: 'version', source: 'json', codec: strictCodec('string', z.string()) }],
-      result: strictCodec('void', z.undefined()),
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/classifyAll',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'classifyAll',
-      invocation: { kind: 'direct' },
-      parameters: [{ name: 'preset', wire: 'preset', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) }],
-      result: strictCodec('@daweifu/capability-menu#CapabilityRow', z.array(capabilityRow$schema)),
-      sourceLocation: { file: 'src/server/remote.ts', line: 73, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/getDiagnostics',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'getDiagnostics',
-      invocation: { kind: 'direct' },
-      parameters: [],
-      result: strictCodec('@daweifu/capability-menu#CapabilityDiagnostics', capabilityDiagnostics$schema),
-      sourceLocation: { file: 'src/server/remote.ts', line: 80, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/refresh',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'refresh',
-      invocation: { kind: 'direct' },
-      parameters: [],
-      result: strictCodec('void', z.undefined()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 84, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/listSkillDir',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'listSkillDir',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'id', wire: 'id', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'relPath', wire: 'relPath', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('@daweifu/capability-menu#SkillFileEntry[]', z.array(skillFileEntry$schema).optional()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 85, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/readSkillFile',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'readSkillFile',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'id', wire: 'id', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'relPath', wire: 'relPath', source: 'json', codec: strictCodec('string', z.string()) },
-      ],
-      result: strictCodec('string', z.string().optional()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 91, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/getDetail',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'getDetail',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'id', wire: 'id', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'preset', wire: 'preset', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('@daweifu/capability-menu#ToolDetail', toolDetail$schema.optional()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 79, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/getSearchMetadata',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'getSearchMetadata',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'id', wire: 'id', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'kind', wire: 'kind', source: 'json', codec: strictCodec('CapabilityKind', z.union([z.literal('tool'), z.literal('skill')])) },
-      ],
-      result: strictCodec('SearchMetadata | undefined', searchMetadata$schema.optional()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 104, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/updateSearchMetadata',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'updateSearchMetadata',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'input', wire: 'input', source: 'json', codec: strictCodec('SearchMetadataUpdate', searchMetadataUpdate$schema) },
-      ],
-      result: strictCodec('void', z.undefined()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 109, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/updateSummaryMaxChars',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'updateSummaryMaxChars',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'value', wire: 'value', source: 'json', codec: strictCodec('number', z.number()) },
-      ],
-      result: strictCodec('void', z.undefined()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 115, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/getCatalogDocs',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'getCatalogDocs',
-      invocation: { kind: 'direct' },
-      parameters: [{ name: 'preset', wire: 'preset', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) }],
-      result: strictCodec('@daweifu/capability-menu#CatalogDocs', catalogDocs$schema),
-      sourceLocation: { file: 'src/server/remote.ts', line: 104, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/listLocations',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'listLocations',
-      invocation: { kind: 'direct' },
-      parameters: [],
-      result: strictCodec('@daweifu/capability-menu#McpLocation[]', z.array(mcpLocation$schema)),
-      sourceLocation: { file: 'src/server/remote.ts', line: 193, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/addLocation',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'addLocation',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'input', wire: 'input', source: 'json', codec: strictCodec('@daweifu/capability-menu#McpInput', mcpInput$schema) },
-      ],
-      result: strictCodec('string', z.string()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 199, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/removeLocation',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'removeLocation',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'id', wire: 'id', source: 'json', codec: strictCodec('string', z.string()) },
-      ],
-      result: strictCodec('boolean', z.boolean()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 205, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/updateLocation',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'updateLocation',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'id', wire: 'id', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'input', wire: 'input', source: 'json', codec: strictCodec('@daweifu/capability-menu#McpUpdateInput', mcpUpdateInput$schema) },
-      ],
-      result: strictCodec('boolean', z.boolean()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 211, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/listSkillLocations',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'listSkillLocations',
-      invocation: { kind: 'direct' },
-      parameters: [],
-      result: strictCodec('@daweifu/capability-menu#SkillLocation[]', z.array(skillLocation$schema)),
-      sourceLocation: { file: 'src/server/remote.ts', line: 229, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/addSkillLocation',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'addSkillLocation',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'dir', wire: 'dir', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'projectPath', wire: 'projectPath', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('string', z.string()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 252, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/importSkillFromGitHub',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'importSkillFromGitHub',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'url', wire: 'url', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'projectPath', wire: 'projectPath', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('string', z.string()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 263, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/removeSkillLocation',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'removeSkillLocation',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'name', wire: 'name', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'entryDir', wire: 'entryDir', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('boolean', z.boolean()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 258, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/adoptSkillLocation',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'adoptSkillLocation',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'name', wire: 'name', source: 'json', codec: strictCodec('string', z.string()) },
-      ],
-      result: strictCodec('string', z.string()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 259, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/updateSkillLocation',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'updateSkillLocation',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'name', wire: 'name', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'dir', wire: 'dir', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'entryDir', wire: 'entryDir', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('boolean', z.boolean()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 264, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/dissociateGitHubSkillSource',
-      service: 'capabilityPolicy', namespace: 'capabilityPolicy', method: 'dissociateGitHubSkillSource',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'name', wire: 'name', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'entryDir', wire: 'entryDir', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('boolean', z.boolean()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 298, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/checkSkillUpdate',
-      service: 'capabilityPolicy', namespace: 'capabilityPolicy', method: 'checkSkillUpdate',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'name', wire: 'name', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'entryDir', wire: 'entryDir', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('@daweifu/capability-menu#SkillUpdateStatus', skillUpdateStatus$schema),
-      sourceLocation: { file: 'src/server/remote.ts', line: 298, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/updateSkillFromGitHub',
-      service: 'capabilityPolicy', namespace: 'capabilityPolicy', method: 'updateSkillFromGitHub',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'name', wire: 'name', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'entryDir', wire: 'entryDir', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('@daweifu/capability-menu#SkillUpdateResult', z.object({ revision: z.string() })),
-      sourceLocation: { file: 'src/server/remote.ts', line: 303, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/associateGitHubSkillSource',
-      service: 'capabilityPolicy', namespace: 'capabilityPolicy', method: 'associateGitHubSkillSource',
-      invocation: { kind: 'direct' },
-      parameters: [
-        { name: 'name', wire: 'name', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'url', wire: 'url', source: 'json', codec: strictCodec('string', z.string()) },
-        { name: 'entryDir', wire: 'entryDir', source: 'json', acceptsUndefined: true, codec: strictCodec('string', z.string().optional()) },
-      ],
-      result: strictCodec('@daweifu/capability-menu#SkillUpdateStatus', skillUpdateStatus$schema),
-      sourceLocation: { file: 'src/server/remote.ts', line: 303, column: 3 },
-    },
-    {
-      id: '@daweifu/capability-menu#capabilityPolicy/catalogVersion',
-      service: 'capabilityPolicy',
-      namespace: 'capabilityPolicy',
-      method: 'catalogVersion',
-      invocation: { kind: 'direct' },
-      parameters: [],
-      result: strictCodec('number', z.number()),
-      sourceLocation: { file: 'src/server/remote.ts', line: 317, column: 3 },
-    },
+    remoteDescriptor(
+      'setPolicyChoices',
+      {
+        preset: strictCodec('preset', z.string()),
+        changes: strictCodec('changes', z.array(choiceSchema)),
+      },
+      strictCodec('setPolicyChoices', z.void()),
+    ),
+    remoteDescriptor('checkSelfUpdate', {}, strictCodec('SelfUpdateStatus', selfUpdateStatus$schema)),
+    remoteDescriptor(
+      'installSelfUpdate',
+      {
+        version: strictCodec('string', z.string()),
+      },
+      strictCodec('void', z.undefined()),
+    ),
+    remoteDescriptor(
+      'switchSelfToNpm',
+      {
+        version: strictCodec('string', z.string()),
+      },
+      strictCodec('void', z.undefined()),
+    ),
+    remoteDescriptor(
+      'classifyAll',
+      {
+        preset: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('@daweifu/capability-menu#CapabilityRow', z.array(capabilityRow$schema)),
+    ),
+    remoteDescriptor(
+      'getDiagnostics',
+      {},
+      strictCodec('@daweifu/capability-menu#CapabilityDiagnostics', capabilityDiagnostics$schema),
+    ),
+    remoteDescriptor('refresh', {}, strictCodec('void', z.undefined())),
+    remoteDescriptor(
+      'listSkillDir',
+      {
+        id: strictCodec('string', z.string()),
+        relPath: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('@daweifu/capability-menu#SkillFileEntry[]', z.array(skillFileEntry$schema).optional()),
+    ),
+    remoteDescriptor(
+      'readSkillFile',
+      {
+        id: strictCodec('string', z.string()),
+        relPath: strictCodec('string', z.string()),
+      },
+      strictCodec('string', z.string().optional()),
+    ),
+    remoteDescriptor(
+      'getDetail',
+      {
+        id: strictCodec('string', z.string()),
+        preset: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('@daweifu/capability-menu#ToolDetail', toolDetail$schema.optional()),
+    ),
+    remoteDescriptor(
+      'getSearchMetadata',
+      {
+        id: strictCodec('string', z.string()),
+        kind: strictCodec('CapabilityKind', z.union([z.literal('tool'), z.literal('skill')])),
+      },
+      strictCodec('SearchMetadata | undefined', searchMetadata$schema.optional()),
+    ),
+    remoteDescriptor(
+      'updateSearchMetadata',
+      {
+        input: strictCodec('SearchMetadataUpdate', searchMetadataUpdate$schema),
+      },
+      strictCodec('void', z.undefined()),
+    ),
+    remoteDescriptor(
+      'updateSummaryMaxChars',
+      {
+        value: strictCodec('number', z.number()),
+      },
+      strictCodec('void', z.undefined()),
+    ),
+    remoteDescriptor(
+      'getCatalogDocs',
+      {
+        preset: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('@daweifu/capability-menu#CatalogDocs', catalogDocs$schema),
+    ),
+    remoteDescriptor(
+      'listLocations',
+      {},
+      strictCodec('@daweifu/capability-menu#McpLocation[]', z.array(mcpLocation$schema)),
+    ),
+    remoteDescriptor(
+      'addLocation',
+      {
+        input: strictCodec('@daweifu/capability-menu#McpInput', mcpInput$schema),
+      },
+      strictCodec('string', z.string()),
+    ),
+    remoteDescriptor(
+      'removeLocation',
+      {
+        id: strictCodec('string', z.string()),
+      },
+      strictCodec('boolean', z.boolean()),
+    ),
+    remoteDescriptor(
+      'updateLocation',
+      {
+        id: strictCodec('string', z.string()),
+        input: strictCodec('@daweifu/capability-menu#McpUpdateInput', mcpUpdateInput$schema),
+      },
+      strictCodec('boolean', z.boolean()),
+    ),
+    remoteDescriptor(
+      'listSkillLocations',
+      {},
+      strictCodec('@daweifu/capability-menu#SkillLocation[]', z.array(skillLocation$schema)),
+    ),
+    remoteDescriptor(
+      'addSkillLocation',
+      {
+        dir: strictCodec('string', z.string()),
+        projectPath: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('string', z.string()),
+    ),
+    remoteDescriptor(
+      'importSkillFromGitHub',
+      {
+        url: strictCodec('string', z.string()),
+        projectPath: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('string', z.string()),
+    ),
+    remoteDescriptor(
+      'removeSkillLocation',
+      {
+        name: strictCodec('string', z.string()),
+        entryDir: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('boolean', z.boolean()),
+    ),
+    remoteDescriptor(
+      'adoptSkillLocation',
+      {
+        name: strictCodec('string', z.string()),
+      },
+      strictCodec('string', z.string()),
+    ),
+    remoteDescriptor(
+      'updateSkillLocation',
+      {
+        name: strictCodec('string', z.string()),
+        dir: strictCodec('string', z.string()),
+        entryDir: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('boolean', z.boolean()),
+    ),
+    remoteDescriptor(
+      'dissociateGitHubSkillSource',
+      {
+        name: strictCodec('string', z.string()),
+        entryDir: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('boolean', z.boolean()),
+    ),
+    remoteDescriptor(
+      'checkSkillUpdate',
+      {
+        name: strictCodec('string', z.string()),
+        entryDir: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('@daweifu/capability-menu#SkillUpdateStatus', skillUpdateStatus$schema),
+    ),
+    remoteDescriptor(
+      'updateSkillFromGitHub',
+      {
+        name: strictCodec('string', z.string()),
+        entryDir: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('@daweifu/capability-menu#SkillUpdateResult', z.object({ revision: z.string() })),
+    ),
+    remoteDescriptor(
+      'associateGitHubSkillSource',
+      {
+        name: strictCodec('string', z.string()),
+        url: strictCodec('string', z.string()),
+        entryDir: strictCodec('string', z.string().optional()),
+      },
+      strictCodec('@daweifu/capability-menu#SkillUpdateStatus', skillUpdateStatus$schema),
+    ),
+    remoteDescriptor('catalogVersion', {}, strictCodec('number', z.number())),
   ],
 }
 

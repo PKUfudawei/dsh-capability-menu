@@ -1,4 +1,4 @@
-import type { CapabilityRow, SkillLocation } from './store.ts'
+import type { CapabilityRow, SkillLocation } from './catalog-client.ts'
 import { PROJECT_SKILL_SOURCES } from '../constants.ts'
 
 /** Match the catalog's filtered results to installed entries, including links.

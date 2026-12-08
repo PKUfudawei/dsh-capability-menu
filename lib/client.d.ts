@@ -7,58 +7,6 @@ import { RemoteResult } from "@deepseek-ai/dsh-typert-protocol";
 import "@deepseek-ai/schemastery";
 import { ScopeKey } from "@deepseek-ai/dsh-scope";
 import { JsonSchemaNode } from "@deepseek-ai/dsh-tools";
-//#region src/client/current-preset.d.ts
-/** Narrow rc.5 sessions.list contract; mainView excludes background/subagent sessions. */
-interface SessionSource {
-  getSnapshot(): {
-    byId: Record<string, {
-      id: string;
-      retainedBy: {
-        mainView?: number;
-      };
-      projectionValues?: Record<string, unknown>;
-    }>;
-  };
-  subscribe(listener: () => void): () => void;
-}
-//#endregion
-//#region node_modules/.pnpm/@deepseek-ai+dsh-agent-preset-registry@0.2.2-rc.5_rj7kiipz5xj5ujhust2idtxere/node_modules/@deepseek-ai/dsh-agent-preset-registry/lib/types/display.d.ts
-/**
- * Display resolution for roster presets, shared by every surface that renders
- * preset names: shipped presets resolve through locale dictionary keys, and
- * user-authored metadata is never translated. A pure fold with no imports, so
- * browser bundles inline it and the Host uses the same single home for which
- * shipped id carries which copy key.
- * @module @deepseek-ai/dsh-agent-preset-registry/display
- */
-/** Dictionary keys carrying one shipped preset's display copy. */
-type BuiltInPresetCopyKey = 'presetStandardName' | 'presetStandardDescription' | 'presetPtcName' | 'presetPtcDescription' | 'presetMinimalName' | 'presetMinimalDescription' | 'presetCordisName' | 'presetCordisDescription';
-/** Preset roster fields needed to resolve display copy. */
-interface PresetDisplaySource {
-  /** Stable preset id. */
-  readonly id: string;
-  /** Unlocalized name published by the preset. */
-  readonly name?: string;
-  /** Unlocalized description published by the preset. */
-  readonly description?: string;
-}
-//#endregion
-//#region src/client/mode-names.d.ts
-/** Read-only host names. Policy identity always remains the original preset id. */
-declare class ModeNames {
-  private read;
-  private t;
-  private rows;
-  private listeners;
-  private version;
-  private loading;
-  constructor(read: () => Promise<readonly PresetDisplaySource[]>, t: (key: BuiltInPresetCopyKey) => string);
-  getSnapshot: () => number;
-  subscribe: (listener: () => void) => (() => void);
-  name: (id: string) => string;
-  load: () => Promise<void>;
-}
-//#endregion
 //#region src/registry.d.ts
 /**
  * Kinds of capability the catalog can hold.
@@ -447,76 +395,106 @@ interface McpInput {
 }
 /** Input for editing a declared server (`serverName` is immutable). */
 type McpUpdateInput = Omit<McpInput, 'serverName'>;
+/** Typed browser calls; optional compatibility methods are selected by the UI adapter. */
+interface CapabilityPolicyMethods {
+  checkSelfUpdate: () => Promise<RemoteResult<SelfUpdateStatus>>;
+  installSelfUpdate: (version: string) => Promise<RemoteResult<void>>;
+  switchSelfToNpm: (version: string) => Promise<RemoteResult<void>>;
+  setPolicyChoices: (preset: string, changes: PolicyChoice[]) => Promise<RemoteResult<void>>;
+  classifyAll: (preset?: string) => Promise<RemoteResult<CapabilityRow[]>>;
+  getDiagnostics: () => Promise<RemoteResult<CapabilityDiagnostics>>;
+  refresh: () => Promise<RemoteResult<void>>;
+  catalogVersion: () => Promise<RemoteResult<number>>;
+  listSkillDir: (id: string, relPath?: string) => Promise<RemoteResult<SkillFileEntry[] | undefined>>;
+  readSkillFile: (id: string, relPath: string) => Promise<RemoteResult<string | undefined>>;
+  getDetail: (id: string, preset?: string) => Promise<RemoteResult<ToolDetail | undefined>>;
+  getSearchMetadata: (id: string, kind: 'tool' | 'skill') => Promise<RemoteResult<SearchMetadata | undefined>>;
+  updateSearchMetadata: (input: SearchMetadataUpdate) => Promise<RemoteResult<void>>;
+  updateSummaryMaxChars: (value: number) => Promise<RemoteResult<void>>;
+  getCatalogDocs: (preset?: string) => Promise<RemoteResult<CatalogDocs>>;
+  listLocations: () => Promise<RemoteResult<McpLocation[]>>;
+  addLocation: (input: McpInput) => Promise<RemoteResult<string>>;
+  removeLocation: (id: string) => Promise<RemoteResult<boolean>>;
+  updateLocation: (id: string, input: McpUpdateInput) => Promise<RemoteResult<boolean>>;
+  listSkillLocations: () => Promise<RemoteResult<SkillLocation[]>>;
+  addSkillLocation: (dir: string, projectPath?: string) => Promise<RemoteResult<string>>;
+  importSkillFromGitHub: (url: string, projectPath?: string) => Promise<RemoteResult<string>>;
+  removeSkillLocation: (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>;
+  adoptSkillLocation: (name: string) => Promise<RemoteResult<string>>;
+  updateSkillLocation: (name: string, dir: string, entryDir?: string) => Promise<RemoteResult<boolean>>;
+  dissociateGitHubSkillSource: (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>;
+  checkSkillUpdate: (name: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>;
+  associateGitHubSkillSource: (name: string, url: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>;
+  updateSkillFromGitHub: (name: string, entryDir?: string) => Promise<RemoteResult<{
+    revision: string;
+  }>>;
+}
+type CapabilityPolicyRoutes = { [K in keyof CapabilityPolicyMethods as `capabilityPolicy/${K}`]: CapabilityPolicyMethods[K]; };
 declare module '@deepseek-ai/dsh-typert-protocol' {
-  interface TypertRemoteNamespace$6361706162696c697479506f6c696379 {
-    checkSelfUpdate: () => Promise<RemoteResult<SelfUpdateStatus>>;
-    installSelfUpdate: (version: string) => Promise<RemoteResult<void>>;
-    switchSelfToNpm: (version: string) => Promise<RemoteResult<void>>;
-    setPolicyChoices: (preset: string, changes: PolicyChoice[]) => Promise<RemoteResult<void>>;
-    classifyAll: (preset?: string) => Promise<RemoteResult<CapabilityRow[]>>;
-    getDiagnostics: () => Promise<RemoteResult<CapabilityDiagnostics>>;
-    refresh: () => Promise<RemoteResult<void>>;
-    catalogVersion: () => Promise<RemoteResult<number>>;
-    listSkillDir: (id: string, relPath?: string) => Promise<RemoteResult<SkillFileEntry[] | undefined>>;
-    readSkillFile: (id: string, relPath: string) => Promise<RemoteResult<string | undefined>>;
-    getDetail: (id: string, preset?: string) => Promise<RemoteResult<ToolDetail | undefined>>;
-    getSearchMetadata: (id: string, kind: 'tool' | 'skill') => Promise<RemoteResult<SearchMetadata | undefined>>;
-    updateSearchMetadata: (input: SearchMetadataUpdate) => Promise<RemoteResult<void>>;
-    updateSummaryMaxChars: (value: number) => Promise<RemoteResult<void>>;
-    getCatalogDocs: (preset?: string) => Promise<RemoteResult<CatalogDocs>>;
-    listLocations: () => Promise<RemoteResult<McpLocation[]>>;
-    addLocation: (input: McpInput) => Promise<RemoteResult<string>>;
-    removeLocation: (id: string) => Promise<RemoteResult<boolean>>;
-    updateLocation: (id: string, input: McpUpdateInput) => Promise<RemoteResult<boolean>>;
-    listSkillLocations: () => Promise<RemoteResult<SkillLocation[]>>;
-    addSkillLocation: (dir: string, projectPath?: string) => Promise<RemoteResult<string>>;
-    importSkillFromGitHub: (url: string, projectPath?: string) => Promise<RemoteResult<string>>;
-    removeSkillLocation: (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>;
-    adoptSkillLocation: (name: string) => Promise<RemoteResult<string>>;
-    updateSkillLocation: (name: string, dir: string, entryDir?: string) => Promise<RemoteResult<boolean>>;
-    dissociateGitHubSkillSource: (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>;
-    checkSkillUpdate: (name: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>;
-    associateGitHubSkillSource: (name: string, url: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>;
-    updateSkillFromGitHub: (name: string, entryDir?: string) => Promise<RemoteResult<{
-      revision: string;
-    }>>;
-  }
-  interface TypertRemoteMap {
-    'capabilityPolicy/checkSelfUpdate': () => Promise<RemoteResult<SelfUpdateStatus>>;
-    'capabilityPolicy/installSelfUpdate': (version: string) => Promise<RemoteResult<void>>;
-    'capabilityPolicy/switchSelfToNpm': (version: string) => Promise<RemoteResult<void>>;
-    'capabilityPolicy/setPolicyChoices': (preset: string, changes: PolicyChoice[]) => Promise<RemoteResult<void>>;
-    'capabilityPolicy/classifyAll': (preset?: string) => Promise<RemoteResult<CapabilityRow[]>>;
-    'capabilityPolicy/getDiagnostics': () => Promise<RemoteResult<CapabilityDiagnostics>>;
-    'capabilityPolicy/refresh': () => Promise<RemoteResult<void>>;
-    'capabilityPolicy/catalogVersion': () => Promise<RemoteResult<number>>;
-    'capabilityPolicy/listSkillDir': (id: string, relPath?: string) => Promise<RemoteResult<SkillFileEntry[] | undefined>>;
-    'capabilityPolicy/readSkillFile': (id: string, relPath: string) => Promise<RemoteResult<string | undefined>>;
-    'capabilityPolicy/getDetail': (id: string, preset?: string) => Promise<RemoteResult<ToolDetail | undefined>>;
-    'capabilityPolicy/getSearchMetadata': (id: string, kind: 'tool' | 'skill') => Promise<RemoteResult<SearchMetadata | undefined>>;
-    'capabilityPolicy/updateSearchMetadata': (input: SearchMetadataUpdate) => Promise<RemoteResult<void>>;
-    'capabilityPolicy/updateSummaryMaxChars': (value: number) => Promise<RemoteResult<void>>;
-    'capabilityPolicy/getCatalogDocs': (preset?: string) => Promise<RemoteResult<CatalogDocs>>;
-    'capabilityPolicy/listLocations': () => Promise<RemoteResult<McpLocation[]>>;
-    'capabilityPolicy/addLocation': (input: McpInput) => Promise<RemoteResult<string>>;
-    'capabilityPolicy/removeLocation': (id: string) => Promise<RemoteResult<boolean>>;
-    'capabilityPolicy/updateLocation': (id: string, input: McpUpdateInput) => Promise<RemoteResult<boolean>>;
-    'capabilityPolicy/listSkillLocations': () => Promise<RemoteResult<SkillLocation[]>>;
-    'capabilityPolicy/addSkillLocation': (dir: string, projectPath?: string) => Promise<RemoteResult<string>>;
-    'capabilityPolicy/importSkillFromGitHub': (url: string, projectPath?: string) => Promise<RemoteResult<string>>;
-    'capabilityPolicy/removeSkillLocation': (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>;
-    'capabilityPolicy/adoptSkillLocation': (name: string) => Promise<RemoteResult<string>>;
-    'capabilityPolicy/updateSkillLocation': (name: string, dir: string, entryDir?: string) => Promise<RemoteResult<boolean>>;
-    'capabilityPolicy/dissociateGitHubSkillSource': (name: string, entryDir?: string) => Promise<RemoteResult<boolean>>;
-    'capabilityPolicy/checkSkillUpdate': (name: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>;
-    'capabilityPolicy/associateGitHubSkillSource': (name: string, url: string, entryDir?: string) => Promise<RemoteResult<SkillUpdateStatus>>;
-    'capabilityPolicy/updateSkillFromGitHub': (name: string, entryDir?: string) => Promise<RemoteResult<{
-      revision: string;
-    }>>;
-  }
-  interface TypertRemoteNamespaceMap {
-    'capabilityPolicy': TypertRemoteNamespace$6361706162696c697479506f6c696379;
-  }
+  interface TypertRemoteNamespace$6361706162696c697479506f6c696379 extends CapabilityPolicyMethods {}
+  interface TypertRemoteMap extends CapabilityPolicyRoutes {}
+}
+//#endregion
+//#region src/client/catalog-client.d.ts
+/** Snapshot of the management surface. */
+interface CapabilitySnapshot {
+  readonly rows: readonly CapabilityRow[];
+  /** Retained for API compatibility; catalog reads do not populate diagnostics. */
+  readonly diagnostics?: CapabilityDiagnostics;
+}
+/** The Host `capabilityPolicy` remote face (generated contribution). */
+interface CapabilityPolicyRemote extends Omit<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics'>, Partial<Pick<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics'>> {}
+//#endregion
+//#region src/client/current-preset.d.ts
+/** Narrow rc.5 sessions.list contract; mainView excludes background/subagent sessions. */
+interface SessionSource {
+  getSnapshot(): {
+    byId: Record<string, {
+      id: string;
+      retainedBy: {
+        mainView?: number;
+      };
+      projectionValues?: Record<string, unknown>;
+    }>;
+  };
+  subscribe(listener: () => void): () => void;
+}
+//#endregion
+//#region node_modules/.pnpm/@deepseek-ai+dsh-agent-preset-registry@0.2.2-rc.5_rj7kiipz5xj5ujhust2idtxere/node_modules/@deepseek-ai/dsh-agent-preset-registry/lib/types/display.d.ts
+/**
+ * Display resolution for roster presets, shared by every surface that renders
+ * preset names: shipped presets resolve through locale dictionary keys, and
+ * user-authored metadata is never translated. A pure fold with no imports, so
+ * browser bundles inline it and the Host uses the same single home for which
+ * shipped id carries which copy key.
+ * @module @deepseek-ai/dsh-agent-preset-registry/display
+ */
+/** Dictionary keys carrying one shipped preset's display copy. */
+type BuiltInPresetCopyKey = 'presetStandardName' | 'presetStandardDescription' | 'presetPtcName' | 'presetPtcDescription' | 'presetMinimalName' | 'presetMinimalDescription' | 'presetCordisName' | 'presetCordisDescription';
+/** Preset roster fields needed to resolve display copy. */
+interface PresetDisplaySource {
+  /** Stable preset id. */
+  readonly id: string;
+  /** Unlocalized name published by the preset. */
+  readonly name?: string;
+  /** Unlocalized description published by the preset. */
+  readonly description?: string;
+}
+//#endregion
+//#region src/client/mode-names.d.ts
+/** Read-only host names. Policy identity always remains the original preset id. */
+declare class ModeNames {
+  private read;
+  private t;
+  private rows;
+  private listeners;
+  private version;
+  private loading;
+  constructor(read: () => Promise<readonly PresetDisplaySource[]>, t: (key: BuiltInPresetCopyKey) => string);
+  getSnapshot: () => number;
+  subscribe: (listener: () => void) => (() => void);
+  name: (id: string) => string;
+  load: () => Promise<void>;
 }
 //#endregion
 //#region src/client/policy-save-queue.d.ts
@@ -536,300 +514,6 @@ declare class PolicySaveQueue {
   get choices(): PolicyChoice[];
   enqueue(changes: PolicyChoice[]): void;
   flush(): Promise<void>;
-}
-//#endregion
-//#region src/client/store.d.ts
-/** Snapshot of the management surface. */
-interface CapabilitySnapshot {
-  readonly rows: readonly CapabilityRow[];
-  readonly diagnostics?: CapabilityDiagnostics;
-}
-/** The Host `capabilityPolicy` remote face (generated contribution). */
-interface CapabilityPolicyRemote {
-  checkSelfUpdate(): Promise<{
-    ok: true;
-    value: SelfUpdateStatus;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  installSelfUpdate(version: string): Promise<{
-    ok: true;
-    value: void;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  switchSelfToNpm(version: string): Promise<{
-    ok: true;
-    value: void;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  setPolicyChoices?(preset: string, changes: PolicyChoice[]): Promise<import('@deepseek-ai/dsh-typert-protocol').RemoteResult<void>>;
-  classifyAll(preset?: string): Promise<{
-    ok: true;
-    value: CapabilityRow[];
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  getDiagnostics?(): Promise<{
-    ok: true;
-    value: CapabilityDiagnostics;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  refresh(): Promise<{
-    ok: true;
-    value: void;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  /** One number naming the host's current catalog state; see the registry's `version()`. */
-  catalogVersion(): Promise<{
-    ok: true;
-    value: number;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  listSkillDir(id: string, relPath?: string): Promise<{
-    ok: true;
-    value: SkillFileEntry[] | undefined;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  readSkillFile(id: string, relPath: string): Promise<{
-    ok: true;
-    value: string | undefined;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  getDetail(id: string, preset?: string): Promise<{
-    ok: true;
-    value: ToolDetail | undefined;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  getSearchMetadata(id: string, kind: 'tool' | 'skill'): Promise<{
-    ok: true;
-    value: SearchMetadata | undefined;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  updateSearchMetadata(input: SearchMetadataUpdate): Promise<{
-    ok: true;
-    value: void;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  updateSummaryMaxChars(value: number): Promise<{
-    ok: true;
-    value: void;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  getCatalogDocs(preset?: string): Promise<{
-    ok: true;
-    value: CatalogDocs;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  listLocations(): Promise<{
-    ok: true;
-    value: McpLocation[];
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  addLocation(input: McpInput): Promise<{
-    ok: true;
-    value: string;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  removeLocation(id: string): Promise<{
-    ok: true;
-    value: boolean;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  updateLocation(id: string, input: McpUpdateInput): Promise<{
-    ok: true;
-    value: boolean;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  listSkillLocations(): Promise<{
-    ok: true;
-    value: SkillLocation[];
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  addSkillLocation(dir: string, projectPath?: string): Promise<{
-    ok: true;
-    value: string;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  importSkillFromGitHub(url: string, projectPath?: string): Promise<{
-    ok: true;
-    value: string;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  removeSkillLocation(name: string, entryDir?: string): Promise<{
-    ok: true;
-    value: boolean;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  adoptSkillLocation(name: string): Promise<{
-    ok: true;
-    value: string;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  updateSkillLocation(name: string, dir: string, entryDir?: string): Promise<{
-    ok: true;
-    value: boolean;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  dissociateGitHubSkillSource(name: string, entryDir?: string): Promise<{
-    ok: true;
-    value: boolean;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  checkSkillUpdate(name: string, entryDir?: string): Promise<{
-    ok: true;
-    value: SkillUpdateStatus;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  associateGitHubSkillSource(name: string, url: string, entryDir?: string): Promise<{
-    ok: true;
-    value: SkillUpdateStatus;
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
-  updateSkillFromGitHub(name: string, entryDir?: string): Promise<{
-    ok: true;
-    value: {
-      revision: string;
-    };
-  } | {
-    ok: false;
-    error: {
-      code: string;
-      message: string;
-    };
-  }>;
 }
 //#endregion
 //#region src/client/preset-policy-saves.d.ts
@@ -865,7 +549,7 @@ interface RemoteMount<T> {
   subscribe(listener: () => void): () => void;
 }
 //#endregion
-//#region src/client/CapabilitySection.d.ts
+//#region src/client/capability-ui.d.ts
 /** Props injected by the settings.section registration (see index.ts). */
 interface CapabilitySectionInjected {
   remoteMount: RemoteMount<CapabilityPolicyRemote>;

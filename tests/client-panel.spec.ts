@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { createRemoteMount } from '../src/client/remote-mount.ts'
-import type { CapabilityPolicyRemote } from '../src/client/store.ts'
+import type { CapabilityPolicyRemote } from '../src/client/catalog-client.ts'
 
 vi.hoisted(() => { vi.stubGlobal('__CAPABILITY_MENU_VERSION__', 'test') })
 

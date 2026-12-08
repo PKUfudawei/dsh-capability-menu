@@ -8,7 +8,7 @@
  * anything that lives inside the component can only be checked by hand.
  */
 import { BUILT_IN_SERVER, PROJECT_SKILL_SOURCES } from '../constants.ts'
-import type { CapabilityRow } from './store.ts'
+import type { CapabilityRow } from './catalog-client.ts'
 
 /** The Skills panel's sub-tabs; preset stays available even when its list is empty. */
 export type SkillTab = 'global' | 'project' | 'preset'

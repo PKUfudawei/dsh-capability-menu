@@ -6,7 +6,7 @@ import {
   withTransientRetry,
   type CapabilityPolicyRemote,
   type CapabilityRow,
-} from '../src/client/store.ts'
+} from '../src/client/catalog-client.ts'
 
 function remoteWithRows(...responses: CapabilityRow[][]): CapabilityPolicyRemote {
   let index = 0

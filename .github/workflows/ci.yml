@@ -22,6 +22,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: node scripts/check-build-artifacts.mjs
       - run: npm pack --dry-run
 
   windows-self-update:

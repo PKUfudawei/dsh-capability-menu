@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PresetPolicySaves } from '../src/client/preset-policy-saves.ts'
-import type { CapabilityPolicyRemote } from '../src/client/store.ts'
+import type { CapabilityPolicyRemote } from '../src/client/catalog-client.ts'
 const change = { kind: 'skills' as const, id: 'test', tier: 'disabled' as const }
 afterEach(() => vi.useRealTimers())
 describe('preset-bound saves', () => {
