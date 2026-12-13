@@ -46,7 +46,7 @@ import {
   type ModePolicy,
   type TierState,
 } from './policy-state.ts'
-import { installToolAdmission } from './tool-admission.ts'
+import { installToolAdmission, getUnfilteredToolSchemas } from './tool-admission.ts'
 import { projectMcpInstructions } from './mcp-instructions.ts'
 import {
   LocationRegistry,
@@ -708,15 +708,22 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         ...service,
         isResidentTool: name => service.isResidentTool(name, context.agent),
       }),
-      ctx.tools.schemas(context.scope),
+      // Unfiltered on purpose: MCP instructions must survive Resident-only
+      // admission so an On-demand tool's server still explains itself.
+      getUnfilteredToolSchemas(ctx.tools, context.scope),
       name => service.isDisabledTool(name, context.agent),
     )
     const hasOnDemand = ctx.capability
       .search({ maxResults: Number.MAX_SAFE_INTEGER })
       .some(record => service.classifyCapability(record.id, record.kind, context.agent) === 'on-demand')
     if (!hasOnDemand) return projected
+    // `order` is required by the host's AssembledSection since 0.3.0; take it
+    // from the last real section so the pointer lands at the end of the
+    // prompt's section list rather than jumping ahead of `tool:*` guidance.
+    const lastOrder = projected.sections.at(-1)?.order ?? 0
     const pointer = {
       name: 'capability-menu-catalog',
+      order: lastOrder,
       text: 'On-demand capabilities are absent from the resident tool list. Use meta_search({query}) to find an id, meta_search({id, kind}) to inspect its full schema, then meta_invoke({id, kind, args}).',
     }
     return { ...projected, sections: [...projected.sections, pointer] }

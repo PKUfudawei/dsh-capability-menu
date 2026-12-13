@@ -89,7 +89,7 @@ export function PolicyChoiceControl({
   disabled?: boolean
   tier: CapabilityTier
   onCycle?(): void
-}): JSX.Element | null {
+}): ReactElement | null {
   const scope = useContext(CapabilityModeContext)
   if (!scope) return null
   if (tier) {

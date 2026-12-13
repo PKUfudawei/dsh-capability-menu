@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 /**
  * 能力来源弹窗：注册与编辑 MCP 服务器 / Skill 目录。
  *
@@ -114,7 +115,7 @@ function fromLines(text: string): Record<string, string> | undefined {
   return Object.keys(out).length > 0 ? out : undefined
 }
 
-export function LocationModal(props: LocationModalProps): JSX.Element {
+export function LocationModal(props: LocationModalProps): ReactElement {
   const { remote, t, defaultKind = 'mcp', editMcp, editSkill, onClose, onChanged } = props
   const editing = editMcp !== undefined || editSkill !== undefined
 
@@ -283,7 +284,7 @@ export function LocationModal(props: LocationModalProps): JSX.Element {
   const needsSaveConfirm = editSkill !== undefined && !editSkill.linked
 
   /** The action row, or the confirmation step that has replaced it. */
-  const renderActions = (onSubmit: () => void): JSX.Element => confirm !== null
+  const renderActions = (onSubmit: () => void): ReactElement => confirm !== null
     ? (
       <div className="lm-confirm" role="alert">
         <p className="lm-confirm-msg">

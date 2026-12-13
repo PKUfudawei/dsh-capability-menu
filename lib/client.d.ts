@@ -3,10 +3,12 @@ var module = { exports: {} };
 var exports = module.exports;
 
 import { Context } from "@deepseek-ai/cordis";
+import "react";
 import { RemoteResult } from "@deepseek-ai/dsh-typert-protocol";
 import "@deepseek-ai/schemastery";
 import { ScopeKey } from "@deepseek-ai/dsh-scope";
 import { JsonSchemaNode } from "@deepseek-ai/dsh-tools";
+import { BuiltInPresetCopyKey, PresetDisplaySource } from "@deepseek-ai/dsh-agent-preset-registry/types";
 //#region src/registry.d.ts
 /**
  * Kinds of capability the catalog can hold.
@@ -458,27 +460,6 @@ interface SessionSource {
     }>;
   };
   subscribe(listener: () => void): () => void;
-}
-//#endregion
-//#region node_modules/.pnpm/@deepseek-ai+dsh-agent-preset-registry@0.2.2-rc.5_rj7kiipz5xj5ujhust2idtxere/node_modules/@deepseek-ai/dsh-agent-preset-registry/lib/types/display.d.ts
-/**
- * Display resolution for roster presets, shared by every surface that renders
- * preset names: shipped presets resolve through locale dictionary keys, and
- * user-authored metadata is never translated. A pure fold with no imports, so
- * browser bundles inline it and the Host uses the same single home for which
- * shipped id carries which copy key.
- * @module @deepseek-ai/dsh-agent-preset-registry/display
- */
-/** Dictionary keys carrying one shipped preset's display copy. */
-type BuiltInPresetCopyKey = 'presetStandardName' | 'presetStandardDescription' | 'presetPtcName' | 'presetPtcDescription' | 'presetMinimalName' | 'presetMinimalDescription' | 'presetCordisName' | 'presetCordisDescription';
-/** Preset roster fields needed to resolve display copy. */
-interface PresetDisplaySource {
-  /** Stable preset id. */
-  readonly id: string;
-  /** Unlocalized name published by the preset. */
-  readonly name?: string;
-  /** Unlocalized description published by the preset. */
-  readonly description?: string;
 }
 //#endregion
 //#region src/client/mode-names.d.ts

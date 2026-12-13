@@ -478,10 +478,10 @@ export function apply(ctx: ClientContext): void {
   const t = ctx.locale.bind(NS) as CapabilitySectionInjected['t']
   const modeNames = new ModeNames(async () => {
     const remote = ctx.get('remote.agentPresets') as unknown as {
-      list(): Promise<import('@deepseek-ai/dsh-typert-protocol').RemoteResult<{ presets: import('@deepseek-ai/dsh-agent-preset-registry/display').PresetDisplaySource[] }>>
+      list(): Promise<import('@deepseek-ai/dsh-typert-protocol').RemoteResult<{ presets: import('@deepseek-ai/dsh-agent-preset-registry/types').PresetDisplaySource[] }>>
     }
     return unwrap(await remote.list(), 'agentPresets.list').presets
-  }, (ctx.locale.bind as (namespace: string) => (key: import('@deepseek-ai/dsh-agent-preset-registry/display').BuiltInPresetCopyKey) => string)('settings.agentPreset'))
+  }, (ctx.locale.bind as (namespace: string) => (key: import('@deepseek-ai/dsh-agent-preset-registry/types').BuiltInPresetCopyKey) => string)('settings.agentPreset'))
   installSettingsNavIcon(ctx, () => t('nav'))
   /**
    * The two signals that say "the host catalog may have moved, and this page did

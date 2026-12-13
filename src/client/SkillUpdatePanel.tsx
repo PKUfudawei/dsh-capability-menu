@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CapabilityPolicyRemote, CapabilityRow, SkillLocation, SkillUpdateStatus } from './catalog-client.ts'
@@ -21,7 +22,7 @@ export function SkillUpdatePanel(props: {
   t(key: CapabilityKey, params?: Record<string, unknown>): string
   onUpdated(): void
   onAvailableCount(count: number): void
-}): JSX.Element {
+}): ReactElement {
   const { remote, filteredSkills, t, onUpdated, onAvailableCount } = props
   const [rows, setRows] = useState<Row[]>([])
   const [sourceDraft, setSourceDraft] = useState<Record<string, string>>({})

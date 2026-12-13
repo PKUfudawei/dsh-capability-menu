@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -65,7 +66,9 @@ describe('server gateway · @Remote wiring', () => {
     await ctx.plugin({ apply(ctx: Context) {
     ctx.provide('capabilityPolicy', { classifyAll: () => rows } as never)
     ctx.provide('capability', {} as never)
-    ctx.provide('tools', { schemas: (view: unknown) => { expect(view).toBe(scope); return [{ name: 'bash' }] } } as never)
+    // 0.3.0-rc.1 removed `tools.schemas()`; the gateway now reads the registry's
+    // `getAll()` (through `getUnfilteredToolSchemas`), so the stub answers that.
+    ctx.provide('tools', { getAll: (view?: unknown) => { expect(view).toBe(scope); return [{ name: 'bash' }] } } as never)
     ctx.provide('skills', { list: async (options: { scope: unknown }) => {
       expect(options.scope).toBe(scope)
       return [{ name: 'writing', source: 'bundled', resourceBase: { kind: 'directory', path: '/preset/writing' } }]
@@ -205,7 +208,7 @@ describe('server gateway · adoptSkillLocation', () => {
 
 describe('server gateway · listSkillLocations', () => {
   it('lists a project skill whose directory name differs from the name it declares', async () => {
-    const project = await mkdtemp('/tmp/dsh-gateway-')
+    const project = await mkdtemp(join(tmpdir(), 'dsh-gateway-'))
     // dsh keys a skill by the name in its own SKILL.md; the directory under the
     // project's skill root need not share it.
     const skillDir = await writeSkillDir(join(project, '.dsh/skills/dir-name'), 'inner-name')
@@ -222,7 +225,7 @@ describe('server gateway · listSkillLocations', () => {
   })
 
   it('adds the project root to the user root and ignores roots it does not manage', async () => {
-    const project = await mkdtemp('/tmp/dsh-gateway-')
+    const project = await mkdtemp(join(tmpdir(), 'dsh-gateway-'))
     const skillDir = await writeSkillDir(join(project, '.dsh/skills/project-skill'), 'project-skill')
 
     const rows = await gateway(

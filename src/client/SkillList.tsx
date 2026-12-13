@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useCallback, useContext, useState } from 'react'
 import { ADOPTABLE_SKILL_SOURCES, PROJECT_SKILL_SOURCES } from '../constants.ts'
@@ -37,7 +38,7 @@ export function SkillList(props: {
   onEditSkill: (name: string, source?: string) => void
   onAdoptSkill: (name: string) => void
   onEditSearch: (id: string) => void
-}): JSX.Element {
+}): ReactElement {
   const { skills, remote, busy, t, onCycle, editableSkills, onEditSkill, onAdoptSkill, onEditSearch } = props
   const modeName = useContext(CapabilityModeContext)!.modeName
   /** Skill id whose 纳入管理 is waiting for a confirmation click. */
@@ -112,7 +113,7 @@ export function SkillList(props: {
     entries: SkillFileEntry[] | undefined,
     id: string,
     base: string,
-  ): JSX.Element[] | undefined => {
+  ): ReactElement[] | undefined => {
     if (entries === undefined) return undefined
     const indent = base.length === 0 ? 0 : base.split('/').length
     return entries.map(entry => {

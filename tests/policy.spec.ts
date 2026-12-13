@@ -1,10 +1,13 @@
+import { mountHostServices } from './host-setup.ts'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { assembleForStep } from './execute-one.ts'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import { serverNameOf } from '../src/registry.ts'
@@ -14,9 +17,8 @@ import { readTierState } from '../src/policy-state.ts'
 
 async function setup(config: policy.Config = {}, registryConfig: registry.Config = {}, modeIds: string[] = []): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await mountHostServices(ctx)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(SkillRegistry)
   await ctx.plugin(registry, { stateFile: '', ...registryConfig })
   if (modeIds.length) ctx.provide('agentPresets', { list: async () => modeIds.map(id => ({ id })) } as never)
@@ -29,9 +31,8 @@ async function setup(config: policy.Config = {}, registryConfig: registry.Config
 describe('preset policy isolation', () => {
   it('mounts before a host roster waiting on loader startup, then migrates before writes', async () => {
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     ctx.provide('capability', { refresh: async () => undefined, search: () => [] } as never)
     let release!: (rows: { id: string }[]) => void
@@ -563,9 +564,8 @@ describe('capability-policy management surface (能力菜单)', () => {
 
   it('classifyAll reports every indexed capability and its class', async () => {
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(registry, { stateFile: '' })
     await ctx.plugin(policy, {
@@ -588,9 +588,8 @@ describe('capability-policy management surface (能力菜单)', () => {
 
   it('classifyAll carries a skill\'s agent preset through to the management row', async () => {
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     // The registry is stubbed: what is under test is the projection from the
     // catalog summary to a management row, and the preset id has to survive it
@@ -625,9 +624,8 @@ describe('capability-policy management surface (能力菜单)', () => {
 
   it('classifyAll surfaces native tools under the built-in server and lets them cycle to On-demand', async () => {
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(registry, { stateFile: '' })
     await ctx.plugin(policy, { stateFile: '' })
@@ -666,9 +664,8 @@ describe('capability-policy management surface (能力菜单)', () => {
 
   it('classifyAll is not truncated by the registry maxResults default', async () => {
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(registry, { stateFile: '' })
     await ctx.plugin(policy, { stateFile: '' })
@@ -711,16 +708,15 @@ describe('capability-policy persistence (tier writes)', () => {
   it('persists subsequent moves without touching the patch and restores them on remount', async () => {
     const fs = await import('node:fs/promises')
     const { join } = await import('node:path')
-    const home = await fs.mkdtemp('/tmp/dsh-policy-persist-')
+    const home = await fs.mkdtemp(join(tmpdir(), 'dsh-policy-persist-'))
     const patchFile = join(home, 'cordis.patch.yml')
     const stateFile = join(home, 'capability-menu-policy.json')
     const patch = '- insert: []\n'
     await fs.writeFile(patchFile, patch, 'utf8')
 
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(registry, { stateFile: '' })
     await ctx.plugin(policy, {
@@ -757,9 +753,8 @@ describe('capability-policy persistence (tier writes)', () => {
     await fs.writeFile(patchFile, patch, 'utf8')
 
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(registry, { stateFile: '' })
     await ctx.plugin(policy, {
@@ -788,9 +783,8 @@ describe('capability-policy persistence (tier writes)', () => {
     await fs.writeFile(patchFile, patch, 'utf8')
 
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(registry, { stateFile: '' })
     // Keep the write pending until teardown.
@@ -815,9 +809,8 @@ describe('capability-policy persistence (tier writes)', () => {
 describe('capability-policy startup', () => {
   it('settles despite a pending initial registry refresh', async () => {
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(registry, { stateFile: '' })
     registerTool(ctx, 'mcp__km__search')

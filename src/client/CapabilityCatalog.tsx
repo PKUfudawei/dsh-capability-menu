@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import * as ClientUiPrimitives from '@deepseek-ai/dsh-client-ui-primitives'
 import { useCallback, useContext, useEffect, useState } from 'react'
 import { PROJECT_SKILL_SOURCES } from '../constants.ts'
@@ -52,7 +53,7 @@ export function CapabilityCatalog(props: {
   onRefreshMcp: (serverName: string) => void
   /** Surface a one-line message in the section header. */
   onNotice: (message: string | null) => void
-}): JSX.Element {
+}): ReactElement {
   const {
     remote,
     snapshot,
