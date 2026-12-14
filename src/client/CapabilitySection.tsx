@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { CapabilityModeContext } from './capability-controls.tsx'
 import './capability-styles.ts'
@@ -7,7 +8,7 @@ import type { CapabilityPolicyRemote } from './catalog-client.ts'
 import { currentPresetKey } from './current-preset.ts'
 import { useCapabilityCatalog } from './useCapabilityCatalog.ts'
 export type { CapabilityKey, CapabilitySectionInjected, CapabilitySectionProps } from './capability-ui.ts'
-export function CapabilitySection(props: CapabilitySectionProps): JSX.Element {
+export function CapabilitySection(props: CapabilitySectionProps): ReactElement {
   const { remoteMount, t } = props
   const state = useSyncExternalStore(remoteMount.subscribe, remoteMount.getSnapshot, remoteMount.getSnapshot)
   if (state.status === 'ready') return <SessionCapabilitySection {...props} remote={state.remote} />
@@ -24,7 +25,7 @@ export function CapabilitySection(props: CapabilitySectionProps): JSX.Element {
   )
 }
 
-function SessionCapabilitySection(props: CapabilitySectionProps & { remote: CapabilityPolicyRemote }): JSX.Element {
+function SessionCapabilitySection(props: CapabilitySectionProps & { remote: CapabilityPolicyRemote }): ReactElement {
   useSyncExternalStore(props.modeNames.subscribe, props.modeNames.getSnapshot, props.modeNames.getSnapshot)
   useEffect(() => {
     void props.modeNames.load()
@@ -64,7 +65,7 @@ function SessionCapabilitySection(props: CapabilitySectionProps & { remote: Capa
 
 function ModeCapabilitySection(
   props: Omit<CapabilitySectionProps, 'remoteMount'> & { remote: CapabilityPolicyRemote; preset: string },
-): JSX.Element {
+): ReactElement {
   const { preset, policySaves } = props
   const revision = useSyncExternalStore(policySaves.subscribe, policySaves.getSnapshot, policySaves.getSnapshot)
   const remote = useMemo<CapabilityPolicyRemote>(() => {
@@ -87,7 +88,7 @@ function ModeCapabilitySection(
 }
 function CapabilityCatalogPanel(
   props: Omit<CapabilitySectionProps, 'remoteMount'> & { remote: CapabilityPolicyRemote },
-): JSX.Element {
+): ReactElement {
   const {
     remote,
     t,

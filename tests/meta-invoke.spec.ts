@@ -1,10 +1,14 @@
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { executeOne } from './execute-one.ts'
+import { mountHostServices } from './host-setup.ts'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import * as SkillFileSystem from '@deepseek-ai/dsh-skill-filesystem'
@@ -26,9 +30,8 @@ function agentStub(name: string) {
 
 async function setup(home: string, config: toolMetaInvoke.Config = {}, registryConfig: registry.Config = {}): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await mountHostServices(ctx)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(SkillRegistry)
   await ctx.plugin(SkillFileSystem, {
     dshHome: `${home}/.dsh`,
@@ -142,7 +145,7 @@ async function runTool(
 
 describe('capability-menu-invoke', () => {
   it('preserves the caller session for an On-demand native tool', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     await ctx.plugin(policy, { tools: { 'on-demand': ['ppt_list_templates'] }, stateFile: '' })
     ctx.tools.register(defineTool({
@@ -171,7 +174,7 @@ describe('capability-menu-invoke', () => {
   })
 
   it('does not bypass a caller scope restriction by known id', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     const name = registerMcpTool(ctx, 'secret', 'read', 'Restricted tool')
     await ctx.capability.refresh()
@@ -189,7 +192,7 @@ describe('capability-menu-invoke', () => {
     expect(result.isError).toBe(true)
   })
   it('forwards MCP calls through the tool pipeline and preserves args', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     let received: unknown
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue', args => {
@@ -213,7 +216,7 @@ describe('capability-menu-invoke', () => {
     // `execute` runs, so a provider that stringifies the payload now fails loudly
     // instead of having the MCP layer silently degrade the call to `{}` and the
     // target server report "missing field <param>" (issue #4).
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     let called = false
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue', args => {
@@ -235,7 +238,7 @@ describe('capability-menu-invoke', () => {
   })
 
   it('rejects an array-shaped args payload (object required)', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue')
     await ctx.capability.refresh()
@@ -250,7 +253,7 @@ describe('capability-menu-invoke', () => {
     // as an unrelated server error. The shape is now called out by name; it is
     // never rewritten, because a wrong-but-plausible call is worse than a loud
     // error (issue #10).
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     let called = false
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue', args => {
@@ -277,7 +280,7 @@ describe('capability-menu-invoke', () => {
   it('leaves a target that declares id/kind parameters alone', async () => {
     // The diagnostic must not fire for a tool whose real parameters are the
     // envelope's keys.
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     let received: unknown
     const name = 'mcp__gongfeng__dispatcher'
@@ -311,7 +314,7 @@ describe('capability-menu-invoke', () => {
     // dispatch used to receive `arguments: undefined`, which the pipeline
     // rejects with "tool execution arguments must be losslessly
     // JSON-serializable". The target must be reached with `{}` instead.
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     let received: unknown = 'sentinel'
     // Parameterless MCP tool: same shape as dbx_list_connections / list_pages.
@@ -331,7 +334,7 @@ describe('capability-menu-invoke', () => {
     // skill load that passes a stringified payload is rejected up front instead
     // of being silently ignored. (An omitted `args` keeps working — see the
     // skill-load tests below.)
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     await writeSkill(`${home}/.agents/skills`, 'frontend-design', 'Design guidance', 'Follow the design principles.')
     await ctx.capability.refresh()
@@ -341,7 +344,7 @@ describe('capability-menu-invoke', () => {
   })
 
   it('surfaces target failure as an isError result', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     const failing = registerMcpTool(ctx, 'gongfeng', 'boom', 'Always fails', () => {
       throw new Error('target exploded')
@@ -353,7 +356,7 @@ describe('capability-menu-invoke', () => {
   })
 
   it('loads a skill and renders content like the skill tool', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     // Skills must exist before the skill provider/registry load (see registry tests).
     await writeSkill(`${home}/.agents/skills`, 'frontend-design', 'Design guidance', 'Follow the design principles.')
     const ctx = await setup(home)
@@ -369,7 +372,7 @@ describe('capability-menu-invoke', () => {
   })
 
   it('resolve mode returns the target schema without executing', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     let executed = false
     const ctx = await setup(home, { forwardMode: 'resolve' })
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue', () => {
@@ -388,7 +391,7 @@ describe('capability-menu-invoke', () => {
   })
 
   it('forwards a harness-native tool (built-in server) through the tool pipeline', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     let received: unknown
     const bash = registerNativeTool(ctx, 'bash', 'Run commands in a bash shell', args => {
@@ -408,11 +411,10 @@ describe('capability-menu-invoke', () => {
   })
 
   it('executes an On-demand native tool while it stays out of the exposure surface', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(SkillFileSystem, {
       dshHome: `${home}/.dsh`,
@@ -426,47 +428,42 @@ describe('capability-menu-invoke', () => {
     await ctx.capability.refresh()
 
     const agent = agentStub('on-demand-step')
-    const toolSet = await ctx.tools.resolve({
-      agent, modelSelection: { provider: 'test', model: 'test' } as never, signal: testSignal,
+    // 0.3.0-rc.1 replaced the disposable `toolSet` with a captured `ToolStep`:
+    // the same object projects the prompt's tool list and admits the calls.
+    const toolStep = ToolStep.capture(ctx.tools, agent)
+    const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolStep })
+    expect(assembly.tools.map(tool => tool.name)).not.toContain(grep)
+    expect(assembly.tools.map(tool => tool.name)).toContain('meta_invoke')
+
+    // The model cannot call a hidden tool directly in this step.
+    const direct = await executeOne(ctx, {
+      callId: ToolCallId('direct-hidden'), name: grep, arguments: { command: 'ls' },
+      agent, signal: testSignal, toolStep,
     })
-    try {
-      const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolSet })
-      expect(assembly.tools.map(tool => tool.name)).not.toContain(grep)
-      expect(assembly.tools.map(tool => tool.name)).toContain('meta_invoke')
+    expect(direct.isError).toBe(true)
 
-      // The model cannot call a hidden tool directly in this step.
-      const direct = await executeOne(ctx, {
-        callId: ToolCallId('direct-hidden'), name: grep, arguments: { command: 'ls' },
-        agent, signal: testSignal, toolSet,
-      })
-      expect(direct.isError).toBe(true)
-
-      // The same step can reach it through the approved meta tool.
-      const forwarded = await executeOne(ctx, {
-        callId: ToolCallId('invoke-hidden'), name: 'meta_invoke',
-        arguments: { id: grep, kind: 'tool', args: { command: 'ls' } },
-        agent, signal: testSignal, toolSet,
-      })
-      expect(forwarded.isError, JSON.stringify(forwarded.content)).toBe(false)
-      expect(forwarded.value).toMatchObject({ ok: true, kind: 'mcp', detail: { target: grep } })
-    } finally {
-      toolSet.dispose()
-    }
+    // The same step can reach it through the approved meta tool.
+    const forwarded = await executeOne(ctx, {
+      callId: ToolCallId('invoke-hidden'), name: 'meta_invoke',
+      arguments: { id: grep, kind: 'tool', args: { command: 'ls' } },
+      agent, signal: testSignal, toolStep,
+    })
+    expect(forwarded.isError, JSON.stringify(forwarded.content)).toBe(false)
+    expect(forwarded.value).toMatchObject({ ok: true, kind: 'mcp', detail: { target: grep } })
   })
 
   it('rejects an unknown capability id', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
     const { isError } = await runTool(ctx, 'meta_invoke', { id: 'mcp__nope__missing', kind: 'tool' })
     expect(isError).toBe(true)
   })
 
   it('rejects a disabled capability', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(SkillFileSystem, {
       dshHome: `${home}/.dsh`,
@@ -484,12 +481,11 @@ describe('capability-menu-invoke', () => {
   })
 
   it('rejects a disabled skill', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     await writeSkill(`${home}/.agents/skills`, 'forbidden-skill', 'Forbidden skill body', 'Body text.')
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(SkillFileSystem, {
       dshHome: `${home}/.dsh`,
@@ -506,7 +502,7 @@ describe('capability-menu-invoke', () => {
   })
 
   it('dedups already-loaded skills within one session and returns a short reminder on repeat', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     await writeSkill(`${home}/.agents/skills`, 'frontend-design', 'Design guidance', 'Full design instructions body here.')
     const ctx = await setup(home)
     await ctx.capability.refresh()
@@ -533,7 +529,7 @@ describe('capability-menu-invoke', () => {
   })
 
   it('keeps loaded-skill dedup isolated per session in the same process', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-invoke-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     // A registered On-demand skill (agent-dir skill) resolves through ctx.skills
     // for both agents in the same process.
     await writeSkill(`${home}/.agents/skills`, 'frontend-design', 'Design guidance', 'Full design instructions body here.')

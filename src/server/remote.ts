@@ -1,4 +1,5 @@
 import { withAgentPresetScope } from '../registry.ts'
+import { getUnfilteredToolSchemas } from '../tool-admission.ts'
 /**
  * Host-side Typert gateway exposing the server-side `ctx.capabilityPolicy`
  * management surface (see `src/policy.ts`) to the browser. Built as
@@ -88,7 +89,7 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
     if (!presets) return rows
     return withAgentPresetScope(presets, preset, async scope => {
       const skills = new Map((await this.ctx.skills.list({ scope })).map(skill => [skill.name, skill]))
-      const tools = new Set(this.ctx.tools.schemas(scope).map(tool => tool.name))
+      const tools = new Set(getUnfilteredToolSchemas(this.ctx.tools, scope).map(tool => tool.name))
       return rows.filter(row => row.kind === 'tool' ? tools.has(row.id) : skills.has(row.id)).map(row => {
         const skill = row.kind === 'skill' ? skills.get(row.id) : undefined
         return skill ? { ...row, source: skill.source, path: skill.resourceBase?.kind === 'directory' ? skill.resourceBase.path : undefined } : row

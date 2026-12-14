@@ -220,8 +220,9 @@ export function apply(ctx: Context, config: Config = {}): void {
             },
           }
         }
-        // Forward through the host's official executor. Older hosts accept a
-        // single nested call; DSH 0.2.2 accepts a one-call batch instead.
+        // Forward through the host's official executor as a one-call batch.
+        // DSH 0.3.0-rc.1 has only this signature; the single-call form the
+        // oldest hosts took was removed in DSH 0.2.2+ / 0.3.0 and is no longer worth a branch here.
         // Keep the caller's agent for every target, including MCP and On-demand
         // tools. Executing on the global view would drop the target's session and
         // could bypass restrictions on the caller's tool view.
@@ -238,24 +239,18 @@ export function apply(ctx: Context, config: Config = {}): void {
         // risks turning a legitimate call into a wrong one (see issue #10).
         const envelope = envelopeDiagnostic(forwarded, capability.name, definition.parameters)
         if (envelope !== undefined) throw new Error(envelope)
-        const result = typeof ctx.tools.resolve === 'function'
-          ? (await ctx.tools.execute({
-              calls: [{
-                type: 'tool-call', id: ToolCallId(`${exec.callId}:meta:${id}`),
-                name: capability.name, arguments: JSON.stringify(forwarded),
-              }],
-              signal: exec.signal,
-              agent: exec.agent,
-            })).results[0]?.result
-          : await (ctx.tools as unknown as {
-              execute(input: {
-                callId: ReturnType<typeof ToolCallId>; name: string; arguments: Record<string, unknown>;
-                signal: AbortSignal; parent: typeof exec.token; agent: typeof exec.agent;
-              }): Promise<{ isError: boolean; content: readonly { type: string; text?: string }[] }>
-            }).execute({
-              callId: ToolCallId(`${exec.callId}:meta:${id}`), name: capability.name,
-              arguments: forwarded, signal: exec.signal, parent: exec.token, agent: exec.agent,
-            })
+        // No `toolStep` here on purpose. `ctx.tools.execute()` resolves the
+        // root's entry directly and only enforces a step's declarations when a
+        // step is passed, so omitting it is what keeps an On-demand target
+        // reachable after admission hid it from the model's own tool list.
+        const result = (await ctx.tools.execute({
+          calls: [{
+            type: 'tool-call', id: ToolCallId(`${exec.callId}:meta:${id}`),
+            name: capability.name, arguments: JSON.stringify(forwarded),
+          }],
+          signal: exec.signal,
+          agent: exec.agent,
+        })).results[0]?.result
         if (result === undefined) throw new Error(`meta_invoke: ${capability.name} returned no result`)
         if (result.isError) {
           const message = result.content.map(block => block.type === 'text' ? block.text : `[${block.type} content]`).join('\n')

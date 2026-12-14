@@ -1,4 +1,7 @@
-import { presetDisplayText, type BuiltInPresetCopyKey, type PresetDisplaySource } from '@deepseek-ai/dsh-agent-preset-registry/display'
+import { presetDisplayText } from '@deepseek-ai/dsh-agent-preset-registry/display'
+// DSH 0.3.0 moved the declaration types out of `/display`; that module now only
+// declares the two functions. The types still live beside them, one entry over.
+import type { BuiltInPresetCopyKey, PresetDisplaySource } from '@deepseek-ai/dsh-agent-preset-registry/types'
 
 /** Read-only host names. Policy identity always remains the original preset id. */
 export class ModeNames {

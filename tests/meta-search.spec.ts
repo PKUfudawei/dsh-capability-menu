@@ -1,10 +1,13 @@
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { executeOne } from './execute-one.ts'
+import { mountHostServices } from './host-setup.ts'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import * as SkillFileSystem from '@deepseek-ai/dsh-skill-filesystem'
 import * as registry from '../src/registry.ts'
@@ -25,9 +28,8 @@ function agentStub(name: string) {
 
 async function setup(home: string, config: toolMetaSearch.Config = {}, registryConfig: registry.Config = {}): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await mountHostServices(ctx)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(SkillRegistry)
   await ctx.plugin(SkillFileSystem, {
     dshHome: `${home}/.dsh`,
@@ -102,7 +104,7 @@ describe('capability-menu-search', () => {
   it('finds a project skill from the calling session cwd', async () => {
     const fs = await import('node:fs/promises')
     const { join } = await import('node:path')
-    const home = await fs.mkdtemp('/tmp/dsh-meta-search-')
+    const home = await fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-'))
     const project = join(home, 'project')
     await fs.mkdir(join(project, '.git'), { recursive: true })
     await writeSkill(join(project, '.agents/skills'), 'project-only', 'Project guidance', 'Project body.')
@@ -119,7 +121,7 @@ describe('capability-menu-search', () => {
     expect(detail.isError).toBe(false)
   })
   it('lists capabilities by keyword query', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = await setup(home)
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create a new issue/ticket/bug report in a Gongfeng project')
     await ctx.capability.refresh()
@@ -134,7 +136,7 @@ describe('capability-menu-search', () => {
   })
 
   it('excludes unrelated capabilities from keyword results while allowing explicit browsing', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = await setup(home)
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create a project issue')
     const weather = registerMcpTool(ctx, 'weather', 'forecast', 'Predict tomorrow rainfall')
@@ -159,7 +161,7 @@ describe('capability-menu-search', () => {
   })
 
   it('reports truncation and allows up to 100 results without pagination', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = await setup(home)
     const ids = Array.from({ length: 105 }, (_, index) => registerMcpTool(ctx, 'samples', `item_${String(index).padStart(3, '0')}`, 'catalogneedle capability'))
     registerMcpTool(ctx, 'samples', 'unrelated', 'Predict tomorrow rainfall')
@@ -183,7 +185,7 @@ describe('capability-menu-search', () => {
   })
 
   it('does not search or inspect capabilities outside the caller scope', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     await writeSkill(`${home}/.agents/skills`, 'out-of-scope-skill', 'Hidden skill description', 'Hidden body.')
     const ctx = await setup(home)
     await ctx.capability.refresh()
@@ -198,7 +200,7 @@ describe('capability-menu-search', () => {
   })
 
   it('returns full detail for an exact id', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = await setup(home)
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue')
     await ctx.capability.refresh()
@@ -212,7 +214,7 @@ describe('capability-menu-search', () => {
   })
 
   it('does not expose redundant detail or removed pagination parameters', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = await setup(home)
     registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue')
     await ctx.capability.refresh()
@@ -223,7 +225,7 @@ describe('capability-menu-search', () => {
   })
 
   it('rejects query and id together', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = await setup(home)
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue')
     await ctx.capability.refresh()
@@ -233,7 +235,7 @@ describe('capability-menu-search', () => {
   })
 
   it('searches and details harness-native tools via the built-in server', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = await setup(home)
     const grep = registerNativeTool(ctx, 'grep', 'Search file contents with regular expressions')
     registerMcpTool(ctx, 'gongfeng', 'search', 'Find issues by keyword')
@@ -254,11 +256,10 @@ describe('capability-menu-search', () => {
   })
 
   it('hides Resident capabilities from list and exact-id detail', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(registry, { stateFile: '' })
     await ctx.plugin(policy, { stateFile: '', tools: { 'on-demand': ['mcp__km__search'] } })
@@ -276,11 +277,10 @@ describe('capability-menu-search', () => {
   })
 
   it('hides disabled capabilities from list and rejects disabled detail', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(SkillFileSystem, {
       dshHome: `${home}/.dsh`,
@@ -303,11 +303,10 @@ describe('capability-menu-search', () => {
   })
 
   it('does not let disabled or resident hits consume result slots', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(SkillFileSystem, {
       dshHome: `${home}/.dsh`,
@@ -333,12 +332,11 @@ describe('capability-menu-search', () => {
   })
 
   it('hides disabled skills from list and rejects disabled skill detail', async () => {
-    const home = await import('node:fs/promises').then(fs => fs.mkdtemp('/tmp/dsh-meta-search-'))
+    const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-search-')))
     await writeSkill(`${home}/.agents/skills`, 'forbidden-skill', 'Forbidden skill body', 'Body text.')
     const ctx = new Context()
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await mountHostServices(ctx)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(SkillFileSystem, {
       dshHome: `${home}/.dsh`,
