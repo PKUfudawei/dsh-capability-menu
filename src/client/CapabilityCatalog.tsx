@@ -69,7 +69,6 @@ export function CapabilityCatalog(props: {
     onRefreshMcp,
     onNotice,
   } = props
-  const currentPreset = useContext(CapabilityModeContext)?.preset ?? ''
   const modeName = useContext(CapabilityModeContext)!.modeName
   const pluginUpdate = usePluginUpdate(remote)
   const { updateStatus, updatePhase, setUpdateDialogOpen } = pluginUpdate
@@ -295,9 +294,6 @@ export function CapabilityCatalog(props: {
           <h2 className="mc-heading">{t('title')}</h2>
           <span className="mc-version" title={PLUGIN_TITLE}>
             v{PLUGIN_VERSION}
-          </span>
-          <span className="mc-source" title={currentPreset}>
-            {t('currentPreset', { preset: modeName(currentPreset) })}
           </span>
           {updateStatus?.updateAvailable &&
             (updateStatus.updatable || updateStatus.reason === 'local') &&

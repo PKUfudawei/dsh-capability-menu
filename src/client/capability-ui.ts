@@ -23,6 +23,8 @@ export interface CapabilitySectionInjected {
 export type CapabilitySectionProps = CapabilitySectionInjected
 
 export type CapabilityKey =
+  | 'editPreset'
+  | 'followSession'
   | 'currentPreset'
   | 'policySourceLabel'
   | 'waitingPreset'

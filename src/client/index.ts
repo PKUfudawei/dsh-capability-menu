@@ -44,8 +44,10 @@ export const inject = ['slots', 'locale', 'remote', 'sessions', 'remote.agentPre
 /** Register the 能力菜单 section once `settings.section` is on the ledger. */
 export function apply(ctx: ClientContext): void {
   const zh = {
-    currentPreset: '当前模式：{preset}',
-    waitingPreset: '等待会话模式，请先打开一个会话。',
+    editPreset: '配置模式',
+    followSession: '跟随当前会话',
+    currentPreset: '跟随当前会话（{preset}）',
+    waitingPreset: '请选择可用模式，或打开会话后选择「跟随当前会话」。',
     policySourceLabel: '策略来源：{source}',
     presetSaveFailed: '「{preset}」的档位未保存，请重试。',
     policySavePending: '正在保存档位…',
@@ -245,9 +247,11 @@ export function apply(ctx: ClientContext): void {
     skillBrowseUnavailable: '该技能没有可浏览的目录根，可能是非目录型技能来源。',
   } satisfies Record<CapabilityKey, string>
   const en = {
-    currentPreset: 'Current mode: {preset}',
+    editPreset: 'Edit mode',
+    followSession: 'Follow conversation',
+    currentPreset: 'Follow conversation ({preset})',
     policySourceLabel: 'Policy source: {source}',
-    waitingPreset: 'Waiting for the session mode. Open a conversation first.',
+    waitingPreset: 'Select an available mode, or open a conversation and choose “Follow conversation”.',
     presetSaveFailed: 'Tier changes for “{preset}” have not been saved. Please retry.',
     policySavePending: 'Saving tiers…',
     skillCheckAllHint: 'Check global or project skills matching the current search, across source tabs',

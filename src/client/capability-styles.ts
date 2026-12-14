@@ -3,6 +3,8 @@ export {}
 /** Scoped stylesheet: injected once at module scope, like every official bundle. */
 const CAPABILITY_STYLE_ID = 'capability-menu-section-css'
 const CAPABILITY_MENU_CSS = `
+.mc-preset-picker{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--dsw-alias-label-secondary);margin-bottom:12px}
+.mc-preset-picker select{max-width:100%;font:inherit;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:6px 10px}
 .mc-section{display:flex;flex-direction:column;gap:12px;color:var(--dsw-alias-label-primary)}
 .mc-policy-control{display:inline-flex;align-items:center;min-width:0;flex-shrink:0}
 @media(max-width:640px){.mc-group-header{flex-wrap:wrap}.mc-group-header .mc-server-meta{flex-wrap:wrap;width:100%;padding-left:22px;box-sizing:border-box}}

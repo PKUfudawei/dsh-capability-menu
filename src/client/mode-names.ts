@@ -15,6 +15,9 @@ export class ModeNames {
     this.listeners.add(listener)
     return () => { this.listeners.delete(listener) }
   }
+  get ids(): string[] {
+    return [...this.rows.keys()]
+  }
   name = (id: string): string => {
     const row = this.rows.get(id)
     // Like DSH's session label, do not guess whether an unloaded id is built-in.

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { CapabilityModeContext } from './capability-controls.tsx'
 import './capability-styles.ts'
 import type { CapabilitySectionProps } from './capability-ui.ts'
@@ -39,9 +39,25 @@ function SessionCapabilitySection(props: CapabilitySectionProps & { remote: Capa
     () => null,
   )
   useSyncExternalStore(props.policySaves.subscribe, props.policySaves.getSnapshot, props.policySaves.getSnapshot)
-  const preset = binding ? (JSON.parse(binding) as [string, string])[1] : null
+  const [selected, select] = useState('')
+  const ids = props.modeNames.ids
+  const sessionPreset = binding ? (JSON.parse(binding) as [string, string])[1] : null
+  // If a manually selected preset disappears, stop editing rather than
+  // silently redirecting subsequent changes to the live conversation.
+  const missing = !!selected && !ids.includes(selected)
+  const preset = missing ? null : selected || sessionPreset
   return (
     <>
+      <label className="mc-preset-picker">
+        {props.t('editPreset')}
+        <select value={selected} onChange={event => select(event.currentTarget.value)}>
+          <option value="">
+            {sessionPreset ? props.t('currentPreset', { preset: props.modeNames.name(sessionPreset) }) : props.t('followSession')}
+          </option>
+          {missing && <option value={selected} disabled>{selected}</option>}
+          {ids.map(id => <option key={id} value={id}>{props.modeNames.name(id)}</option>)}
+        </select>
+      </label>
       {props.policySaves.failures.map(([id, queue]) => (
         <div className="mc-notice" role="alert" key={id}>
           <span>{props.t('presetSaveFailed', { preset: props.modeNames.name(id) })}</span>
@@ -57,7 +73,7 @@ function SessionCapabilitySection(props: CapabilitySectionProps & { remote: Capa
       {preset === null ? (
         <p className="mc-empty">{props.t('waitingPreset')}</p>
       ) : (
-        <ModeCapabilitySection key={binding!} {...props} preset={preset} />
+        <ModeCapabilitySection key={selected ? 'manual:' + selected : binding!} {...props} preset={preset} />
       )}
     </>
   )
