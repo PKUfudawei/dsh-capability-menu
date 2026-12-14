@@ -24,14 +24,6 @@ pnpm build
 npm pack --dry-run
 ```
 
-With a locally installed DSH rc.5 runtime and matching shared host packages, run the real AgentLoop/catalog regression without a network model:
-
-```sh
-DSH_RUNTIME_MODULES="$(npm root -g)/@deepseek-ai/dsh/node_modules" node scripts/check-rc5.mjs
-```
-
-This checks committed first-turn catalogs, the actual model request, subsequent-turn deduplication, `meta_search`, and tier-change updates. It does not replace Web UI or Windows verification.
-
 Run the relevant commands before opening a pull request. If a command fails for a reason unrelated to your change, report the failure and your environment in the PR. CI runs all of these checks on Linux. Its Windows job runs type checking and `tests/self-update.spec.ts`; changes specific to Windows or the DSH desktop app need relevant Windows or desktop verification when possible.
 
 ## Make a focused change
