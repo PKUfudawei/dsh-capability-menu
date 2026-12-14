@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.3.0--rc.1-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.3.0-rc.1"/></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.3.0--rc.2-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.3.0-rc.2"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/v/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="npm version"/></a>
   <a href="https://github.com/PKUfudawei/dsh-capability-menu/actions"><img src="https://img.shields.io/github/actions/workflow/status/PKUfudawei/dsh-capability-menu/ci.yml?branch=master&label=CI&style=flat-square&labelColor=161b22&logo=github&logoColor=white" alt="CI"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/d18m/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="downloads"/></a>
@@ -37,7 +37,7 @@
 
 前置：[Node.js](https://nodejs.org/en/download) `^24.22.3 || >=26.13.1`，以及可在终端运行的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `dsh` 命令。从源码安装还需要 pnpm。
 
-插件 0.4.0 要求 DSH `^0.3.0-rc.1`。使用受支持的 DSH 0.2 版本时，请指定安装 `@daweifu/capability-menu@0.3.1`。以下命令适用于 Web 端。桌面端请通过应用内的插件市场安装。
+插件 0.4.0 要求 DSH `^0.3.0-rc.1`。已在 DSH `0.3.0-rc.1` 和 `0.3.0-rc.2` 上通过自动化测试。使用受支持的 DSH 0.2 版本时，请指定安装 `@daweifu/capability-menu@0.3.1`。以下命令适用于 Web 端。桌面端请通过应用内的插件市场安装。
 
 ### 从 npm 安装（推荐）
 

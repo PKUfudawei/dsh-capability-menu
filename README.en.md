@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.3.0--rc.1-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.3.0-rc.1"/></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.3.0--rc.2-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.3.0-rc.2"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/v/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="npm version"/></a>
   <a href="https://github.com/PKUfudawei/dsh-capability-menu/actions"><img src="https://img.shields.io/github/actions/workflow/status/PKUfudawei/dsh-capability-menu/ci.yml?branch=master&label=CI&style=flat-square&labelColor=161b22&logo=github&logoColor=white" alt="CI"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/d18m/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="downloads"/></a>
@@ -37,7 +37,7 @@
 
 Prerequisites: [Node.js](https://nodejs.org/en/download) `^24.22.3 || >=26.13.1` and an installed [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) with the `dsh` command available in your terminal. Installing from source also requires pnpm.
 
-Plugin 0.4.0 requires DSH `^0.3.0-rc.1`. For supported DSH 0.2 builds, install `@daweifu/capability-menu@0.3.1`. The commands below target Web. For Desktop, install through the in-app plugin marketplace.
+Plugin 0.4.0 requires DSH `^0.3.0-rc.1`. Automated tests passed on DSH `0.3.0-rc.1` and `0.3.0-rc.2`. For supported DSH 0.2 builds, install `@daweifu/capability-menu@0.3.1`. The commands below target Web. For Desktop, install through the in-app plugin marketplace.
 
 ### Install from npm (recommended)
 
