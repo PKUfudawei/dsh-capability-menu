@@ -157,15 +157,8 @@ declare module '@deepseek-ai/cordis' {
 /**
  * Keep Resident tools and their matching web guidance in one assembly.
  *
- * Tool projection is best-effort by necessity. DSH 0.2.2-rc.1 detached tool
- * declarations from this waterfall: the host now merges them after it, so the
- * assembly a listener receives carries no `tools` field. Reading it
- * unconditionally threw `Cannot read properties of undefined (reading
- * 'filter')`, which aborted the whole assembly and failed every request before
- * it reached the model.
- *
- * DSH 0.2.2 tool visibility is projected at `tools.resolve()` instead; this
- * helper retains the older host's assembly projection and the section filter.
+ * DSH captures declarations through getAll(agent); the prompt waterfall
+ * may carry sections without an explicit tool list.
  */
 export declare function projectAssemblyTools<T extends PromptPresentation & {
     tools?: PromptAssembly['tools'];
