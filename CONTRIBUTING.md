@@ -14,7 +14,7 @@ If you already have a fix or implementation in mind, we also welcome a pull requ
 
 ## Work locally
 
-CI uses Node.js 24.9.0 and pnpm 9. From the repository root:
+CI uses Node.js 24.24.0 and pnpm 10.34.10. From the repository root:
 
 ```sh
 pnpm install --frozen-lockfile

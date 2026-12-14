@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.2.2-rc.5"/></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.3.0--rc.1-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.3.0-rc.1"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/v/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="npm version"/></a>
   <a href="https://github.com/PKUfudawei/dsh-capability-menu/actions"><img src="https://img.shields.io/github/actions/workflow/status/PKUfudawei/dsh-capability-menu/ci.yml?branch=master&label=CI&style=flat-square&labelColor=161b22&logo=github&logoColor=white" alt="CI"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/d18m/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="downloads"/></a>
@@ -35,7 +35,9 @@
 
 ## 安装与卸载
 
-前置：[Node.js](https://nodejs.org/en/download) `>=24.9.0`，以及可在终端运行的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `dsh` 命令。从源码安装还需要 pnpm。
+前置：[Node.js](https://nodejs.org/en/download) `^24.22.3 || >=26.13.1`，以及可在终端运行的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `dsh` 命令。从源码安装还需要 pnpm。
+
+插件 0.4.0 要求 DSH `^0.3.0-rc.1`。使用受支持的 DSH 0.2 版本时，请指定安装 `@daweifu/capability-menu@0.3.1`。以下命令适用于 Web 端。桌面端请通过应用内的插件市场安装。
 
 ### 从 npm 安装（推荐）
 
@@ -68,7 +70,7 @@ dsh plugin --profile web remove @daweifu/capability-menu
 
 安装后，在「设置」导航中选择「能力菜单」，即可管理 Tools 和 Skills。
 
-能力菜单跟随当前主会话的**模式（Agent preset）**。每个模式独立保存 Tools 和 Skills 的档位；新模式默认常驻。切换会话后，菜单会显示对应模式。尚未识别当前模式时，菜单会等待，不保存修改。
+**配置模式**默认跟随当前主会话。也可以直接选择预设，独立配置该模式的工具和技能档位，无需打开或切换会话。手动选择后，切换会话不会改变编辑目标；选择「跟随当前会话」或重新打开面板即可恢复跟随。新模式默认常驻。
 
 | 操作 | 用法 |
 | --- | --- |

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.2.2--rc.5-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.2.2-rc.5"/></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.3.0--rc.1-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.3.0-rc.1"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/v/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="npm version"/></a>
   <a href="https://github.com/PKUfudawei/dsh-capability-menu/actions"><img src="https://img.shields.io/github/actions/workflow/status/PKUfudawei/dsh-capability-menu/ci.yml?branch=master&label=CI&style=flat-square&labelColor=161b22&logo=github&logoColor=white" alt="CI"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/d18m/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="downloads"/></a>
@@ -35,7 +35,9 @@
 
 ## Installation and Uninstallation
 
-Prerequisites: [Node.js](https://nodejs.org/en/download) `>=24.9.0` and an installed [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) with the `dsh` command available in your terminal. Installing from source also requires pnpm.
+Prerequisites: [Node.js](https://nodejs.org/en/download) `^24.22.3 || >=26.13.1` and an installed [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) with the `dsh` command available in your terminal. Installing from source also requires pnpm.
+
+Plugin 0.4.0 requires DSH `^0.3.0-rc.1`. For supported DSH 0.2 builds, install `@daweifu/capability-menu@0.3.1`. The commands below target Web. For Desktop, install through the in-app plugin marketplace.
 
 ### Install from npm (recommended)
 
@@ -68,7 +70,7 @@ dsh plugin --profile web remove @daweifu/capability-menu
 
 After installation, open **Settings** and select **Capability Menu** from the settings navigation to manage Tools and Skills.
 
-Capability Menu follows the current main conversation's **mode (Agent preset)**. Each mode saves its own Tool and Skill tiers; new modes start with Resident capabilities. Switching conversations updates the displayed mode. Until the current mode is known, the menu waits and does not save changes.
+**Edit mode** follows the main conversation by default. Select a preset to edit its Tool and Skill tiers without switching conversations, even with no conversation open. Manual selection stays fixed until you select **Follow conversation** or reopen the panel. Each preset saves its tiers separately; new presets default to Resident.
 
 | Task | How to do it |
 | --- | --- |

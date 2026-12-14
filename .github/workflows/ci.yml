@@ -13,10 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 10.34.10
       - uses: actions/setup-node@v4
         with:
-          node-version: 24.9.0
+          node-version: 24.24.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
@@ -31,10 +31,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 10.34.10
       - uses: actions/setup-node@v4
         with:
-          node-version: 24.9.0
+          node-version: 24.24.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
@@ -54,7 +54,7 @@ jobs:
         run: git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
       - uses: actions/setup-node@v4
         with:
-          node-version: 24.9.0
+          node-version: 24.24.0
       - name: Create GitHub Release from annotated tag notes
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
