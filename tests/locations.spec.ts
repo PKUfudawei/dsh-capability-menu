@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { lstat, mkdtemp, mkdir, readFile, readlink, realpath, symlink, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import fs, { access, lstat, mkdtemp, mkdir, readFile, readlink, realpath, symlink, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Context } from '@deepseek-ai/cordis'
 import { LocationRegistry } from '../src/locations.ts'
 import { readEntries } from '../src/patch-file.ts'
+
+vi.mock(import('node:fs/promises'), async importOriginal => {
+  const fs = await importOriginal()
+  return { ...fs, access: vi.fn(fs.access) }
+})
 
 const PATCH = `- insert:
     - id: mcp-existing
@@ -225,9 +230,16 @@ describe('locations · skill directories', () => {
     await mkdir(loose, { recursive: true })
     const source = await writeSkill(join(base, 'outside-loose'), 'loose-skill')
 
-    // Mirrors dsh: with no `.git` anywhere up the tree the project root *is* the
-    // working directory, so the skills dir belongs directly under it.
-    expect(await registry.addSkill(source, loose)).toBe(join(loose, '.dsh', 'skills', 'loose-skill'))
+    // The system temp directory may itself be inside a repository.
+    const probe = vi.mocked(access).mockImplementation(async (path, mode) => {
+      if (basename(String(path)) === '.git') throw new Error('ENOENT')
+      return fs.access(path, mode)
+    })
+    try {
+      expect(await registry.addSkill(source, loose)).toBe(join(loose, '.dsh', 'skills', 'loose-skill'))
+    } finally {
+      probe.mockRestore()
+    }
   })
 
   it('refuses to act through a directory that is not a valid project root', async () => {

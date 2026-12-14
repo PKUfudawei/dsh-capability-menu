@@ -710,10 +710,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       .search({ maxResults: Number.MAX_SAFE_INTEGER })
       .some(record => service.classifyCapability(record.id, record.kind, context.agent) === 'on-demand')
     if (!hasOnDemand) return projected
-    // `order` is required by the host's AssembledSection since 0.3.0; take it
-    // from the last real section so the pointer lands at the end of the
-    // prompt's section list rather than jumping ahead of `tool:*` guidance.
-    const lastOrder = projected.sections.at(-1)?.order ?? 0
+    // Match the last section's order on hosts that expose it.
+    const last = projected.sections.at(-1)
+    const lastOrder = last && 'order' in last && typeof last.order === 'number' ? last.order : 0
     const pointer = {
       name: 'capability-menu-catalog',
       order: lastOrder,

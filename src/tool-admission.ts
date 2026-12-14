@@ -1,9 +1,10 @@
 import { symbols, type Context } from '@deepseek-ai/cordis'
-import type { ToolDefinition, ToolRegistry } from '@deepseek-ai/dsh-tools'
+import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ScopeKey } from '@deepseek-ai/dsh-scope'
 
 type Admission = (name: string, agent: Agent) => boolean
+type ToolRegistry = Pick<Context['tools'], 'getAll'>
 type Reader = ToolRegistry['getAll']
 
 // Cordis returns a new proxy for each service read. Keep one wrapper per

@@ -524,6 +524,7 @@ describe('capability-menu-policy plugin', () => {
 
   it('points the model to meta_search when an On-demand capability exists', async () => {
     const ctx = await setup({ tools: { 'on-demand': ['mcp__km__search'] } })
+    ctx.systemPrompt.section({ name: 'late-guidance', order: 9999, text: 'Keep this guidance.' })
     registerTool(ctx, 'meta_search')
     registerTool(ctx, 'meta_invoke')
     registerTool(ctx, 'mcp__km__search')
@@ -531,7 +532,7 @@ describe('capability-menu-policy plugin', () => {
 
     const assembly = await assembleForStep(ctx)
     const pointer = assembly.sections.find(section => section.name === 'capability-menu-catalog')
-    expect(pointer).toBeDefined()
+    expect(pointer?.order).toBeGreaterThanOrEqual(9999)
     expect(pointer?.text).toContain('meta_search({query})')
     expect(pointer?.text).not.toContain('YAML')
   })
