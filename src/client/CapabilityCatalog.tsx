@@ -1,5 +1,4 @@
 import type { ReactElement } from 'react'
-import * as ClientUiPrimitives from '@deepseek-ai/dsh-client-ui-primitives'
 import { useCallback, useContext, useEffect, useState } from 'react'
 import { PROJECT_SKILL_SOURCES } from '../constants.ts'
 import {
@@ -37,6 +36,7 @@ import { SkillUpdatePanel } from './SkillUpdatePanel.tsx'
 import { ToolGroups } from './ToolGroups.tsx'
 
 export function CapabilityCatalog(props: {
+  presetPicker?: ReactElement
   remote: CapabilityPolicyRemote
   snapshot: CapabilitySnapshot
   diagnostics: import('./catalog-client.ts').CapabilityDiagnostics | null
@@ -278,57 +278,15 @@ export function CapabilityCatalog(props: {
     [remote, t, onNotice],
   )
 
-  const skillDiagnosticCount =
-    diagnostics === null
-      ? 0
-      : diagnostics.unavailableSkills.length +
-        diagnostics.shadowedSkills.length +
-        diagnostics.brokenPresets.length +
-        diagnostics.unbrowseableSkills.length +
-        diagnostics.undocumentedSkills.length
+  const hasUpdate = !!updateStatus?.updateAvailable && updatePhase !== 'done'
 
   return (
     <>
       <div className="mc-heading-row">
-        <div className="mc-heading-meta">
-          <h2 className="mc-heading">{t('title')}</h2>
-          <span className="mc-version" title={PLUGIN_TITLE}>
-            v{PLUGIN_VERSION}
-          </span>
-          {updateStatus?.updateAvailable &&
-            (updateStatus.updatable || updateStatus.reason === 'local') &&
-            updatePhase !== 'done' && (
-              <ClientUiPrimitives.Button
-                type="button"
-                variant="primary"
-                size="sm"
-                className="mc-update-check"
-                title={t('updateAvailable', { version: updateStatus.latest })}
-                disabled={updatePhase === 'installing'}
-                onClick={() => setUpdateDialogOpen(true)}
-              >
-                {t('newVersion')}
-              </ClientUiPrimitives.Button>
-            )}
-        </div>
-        <div className="mc-heading-actions">
-          <button type="button" className="mc-catalog-btn" onClick={() => setRegisterOpen(true)}>
-            {t('registerCapability')}
-          </button>
-          <button type="button" className="mc-catalog-btn" onClick={() => void openCatalogDocs()}>
-            {t('viewCatalog')}
-          </button>
-          <a
-            className="mc-feedback-link"
-            href="https://github.com/PKUfudawei/dsh-capability-menu"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={t('feedback')}
-          >
-            {t('feedback')}
-          </a>
-        </div>
+        <h2 className="mc-heading">{t('title')}</h2>
+        {props.presetPicker}
       </div>
+      <p className="mc-desc">{t('desc')}</p>
       {(updatePhase === 'done' ||
         (updateStatus?.updateAvailable && !updateStatus.updatable && updateStatus.reason !== 'local')) && (
         <div className="mc-update-status" role="status">
@@ -344,39 +302,15 @@ export function CapabilityCatalog(props: {
           )}
         </div>
       )}
-      <p className="mc-desc">{t('desc')}</p>
-      {diagnostics !== null && skillDiagnosticCount > 0 && (
-        <details className="mc-diagnostics">
-          <summary>{t('diagnosticTitle', { count: skillDiagnosticCount })}</summary>
-          {diagnostics.unavailableSkills.map((item, index) => (
-            <div key={`unavailable-${item.name}-${item.preset ?? ''}-${index}`}>
-              {t('diagnosticUnavailable', {
-                name: item.name,
-                source: item.source,
-                preset: item.preset ? ` / ${modeName(item.preset)}` : '',
-              })}
-            </div>
-          ))}
-          {diagnostics.shadowedSkills.map((item, index) => (
-            <div key={`shadowed-${item.name}-${item.shadowedFrom}-${index}`}>
-              {t('diagnosticShadowed', { name: item.name, winner: item.selectedFrom, hidden: item.shadowedFrom })}
-            </div>
-          ))}
-          {diagnostics.brokenPresets.map(item => (
-            <div key={`broken-${item.id}`}>{t('diagnosticBroken', { id: modeName(item.id), reason: item.reason })}</div>
-          ))}
-          {diagnostics.unbrowseableSkills.map(item => (
-            <div key={`browse-${item.name}`}>
-              {t('diagnosticUnbrowseable', { name: item.name, reason: item.reason })}
-            </div>
-          ))}
-          {diagnostics.undocumentedSkills.map(item => (
-            <div key={`undocumented-${item.name}`}>
-              {t('diagnosticUndocumented', { name: item.name, summary: item.summary })}
-            </div>
-          ))}
+      {diagnostics?.brokenPresets.map(item => (
+        <details className="mc-mode-failure" key={item.id}>
+          <summary>{t('modeLoadFailed', { mode: modeName(item.id) })}</summary>
+          <div className="mc-mode-failure-body">
+            <p>{item.reason}</p>
+            <button type="button" className="mc-catalog-btn" disabled={busy} onClick={onRefresh}>{t('retry')}</button>
+          </div>
         </details>
-      )}
+      ))}
 
       <div className="mc-tabs">
         <div className="mc-tab-group" role="tablist" aria-label={t('title')}>
@@ -402,13 +336,17 @@ export function CapabilityCatalog(props: {
             {skillUpdatesAvailable > 0 ? ` · ${skillUpdatesAvailable}` : ''}
           </button>
         </div>
-        <div className="mc-summary">
-          {summary.map(({ cls, count }) => (
-            <span key={cls} className={`mc-chip mc-chip--${cls}`}>
-              <span className={`mc-dot mc-dot--${cls}`} aria-hidden="true" />
-              {t(TIER_LABEL_KEYS[cls])} · {count}
-            </span>
-          ))}
+        <div className="mc-heading-actions">
+          <button type="button" className="mc-text-btn" onClick={() => setRegisterOpen(true)}>{t('registerCapability')}</button>
+          <button type="button" className="mc-text-btn" onClick={() => void openCatalogDocs()}>{t('viewCatalog')}</button>
+          {hasUpdate ? (
+            <button type="button" className="mc-text-btn mc-update-link" disabled={updatePhase === 'installing'}
+              onClick={() => setUpdateDialogOpen(true)}>{t('updateToVersion', { version: updateStatus!.latest })}</button>
+          ) : (
+            <span className="mc-version" title={PLUGIN_TITLE}>v{PLUGIN_VERSION}</span>
+          )}
+          <a className="mc-feedback-link" href="https://github.com/PKUfudawei/dsh-capability-menu"
+            target="_blank" rel="noopener noreferrer">{t('feedback')}</a>
         </div>
       </div>
 
@@ -429,6 +367,14 @@ export function CapabilityCatalog(props: {
             title={t('filterHint')}
             onChange={e => setFilter(e.target.value)}
           />
+          <div className="mc-summary">
+            {summary.map(({ cls, count }) => (
+              <span key={cls} className={`mc-chip mc-chip--${cls}`}>
+                <span className={`mc-dot mc-dot--${cls}`} aria-hidden="true" />
+                {t(TIER_LABEL_KEYS[cls])} {count}
+              </span>
+            ))}
+          </div>
         </div>
       )}
 
@@ -501,6 +447,7 @@ export function CapabilityCatalog(props: {
                 globalSkills.length > 0 ? (
                   <SkillList
                     skills={globalSkills}
+                    diagnostics={diagnostics}
                     remote={remote}
                     busy={busy}
                     t={t}
@@ -517,6 +464,7 @@ export function CapabilityCatalog(props: {
                 projectSkills.length > 0 ? (
                   <SkillList
                     skills={projectSkills}
+                    diagnostics={diagnostics}
                     remote={remote}
                     busy={busy}
                     t={t}
@@ -539,6 +487,7 @@ export function CapabilityCatalog(props: {
                     </div>
                     <SkillList
                       skills={group}
+                      diagnostics={diagnostics}
                       remote={remote}
                       busy={busy}
                       t={t}

@@ -10,7 +10,7 @@ import {
   type CapabilityTier,
 } from './capability-controls.tsx'
 import type { CapabilitySectionInjected } from './capability-ui.ts'
-import type { CapabilityPolicyRemote, CapabilityRow, SkillFileEntry } from './catalog-client.ts'
+import type { CapabilityDiagnostics, CapabilityPolicyRemote, CapabilityRow, SkillFileEntry } from './catalog-client.ts'
 import { unwrap } from './catalog-client.ts'
 import { MarkdownFilePreview } from './MarkdownPreview.tsx'
 
@@ -29,6 +29,7 @@ export function projectRootForSkill(path: string): string {
 
 export function SkillList(props: {
   skills: CapabilityRow[]
+  diagnostics?: CapabilityDiagnostics | null
   remote: CapabilityPolicyRemote
   busy: boolean
   t: CapabilitySectionInjected['t']
@@ -46,7 +47,26 @@ export function SkillList(props: {
   const [openSkill, setOpenSkill] = useState<string | null>(null)
   const [tree, setTree] = useState<SkillTreeState>({ open: {}, dirs: {} })
   const [browseErrors, setBrowseErrors] = useState<Record<string, string>>({})
+  const [unbrowseable, setUnbrowseable] = useState<Record<string, boolean>>({})
   const [preview, setPreview] = useState<{ id: string; relPath: string; content?: string; error?: string } | null>(null)
+
+  const loadDirectory = useCallback(async (id: string, relPath: string) => {
+    const key = `${id}:${relPath}`
+    setBrowseErrors(prev => {
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+    setUnbrowseable(prev => ({ ...prev, [key]: false }))
+    try {
+      const entries = unwrap(await remote.listSkillDir(id, relPath), 'capabilityPolicy.listSkillDir')
+      if (entries === undefined) setUnbrowseable(prev => ({ ...prev, [key]: true }))
+      else setTree(prev => ({ ...prev, dirs: { ...prev.dirs, [key]: entries } }))
+    } catch (error) {
+      console.error('[capability-menu] listSkillDir failed:', error)
+      setBrowseErrors(prev => ({ ...prev, [key]: String(error) }))
+    }
+  }, [remote])
 
   const toggleSkill = useCallback(
     async (id: string) => {
@@ -57,17 +77,10 @@ export function SkillList(props: {
       setOpenSkill(id)
       const key = `${id}:`
       if (tree.dirs[key] === undefined) {
-        try {
-          const entries = unwrap(await remote.listSkillDir(id, ''), 'capabilityPolicy.listSkillDir')
-          if (entries === undefined) setBrowseErrors(prev => ({ ...prev, [key]: t('skillBrowseUnavailable') }))
-          else setTree(prev => ({ ...prev, dirs: { ...prev.dirs, [key]: entries } }))
-        } catch (error) {
-          console.error('[capability-menu] listSkillDir failed:', error)
-          setBrowseErrors(prev => ({ ...prev, [key]: String(error) }))
-        }
+        await loadDirectory(id, '')
       }
     },
-    [openSkill, remote, t, tree.dirs],
+    [openSkill, loadDirectory, tree.dirs],
   )
 
   const toggleDir = useCallback(
@@ -78,18 +91,11 @@ export function SkillList(props: {
       if (nextOpen) {
         const key = `${id}:${relPath}`
         if (tree.dirs[key] === undefined) {
-          try {
-            const entries = unwrap(await remote.listSkillDir(id, relPath), 'capabilityPolicy.listSkillDir')
-            if (entries === undefined) setBrowseErrors(prev => ({ ...prev, [key]: t('skillBrowseUnavailable') }))
-            else setTree(prev => ({ ...prev, dirs: { ...prev.dirs, [key]: entries } }))
-          } catch (error) {
-            console.error(`[capability-menu] listSkillDir ${key} failed:`, error)
-            setBrowseErrors(prev => ({ ...prev, [key]: String(error) }))
-          }
+          await loadDirectory(id, relPath)
         }
       }
     },
-    [remote, t, tree.dirs, tree.open],
+    [loadDirectory, tree.dirs, tree.open],
   )
 
   const openPreview = useCallback(
@@ -143,11 +149,7 @@ export function SkillList(props: {
             </div>
             {open && (
               <div style={{ marginTop: 2 }}>
-                {renderEntries(tree.dirs[`${id}:${relPath}`], id, relPath) ?? (
-                  <div className="mc-tree-row">
-                    <span className="mc-tree-indent" style={{ width: 20 + indent * 16 }} />…
-                  </div>
-                )}
+                {renderDirectory(id, relPath)}
               </div>
             )}
           </div>
@@ -173,6 +175,21 @@ export function SkillList(props: {
         </div>
       )
     })
+  }
+
+  const renderDirectory = (id: string, relPath: string) => {
+    const key = `${id}:${relPath}`
+    if (browseErrors[key] !== undefined) return (
+      <div className="mc-skill-browse-error" role="alert">
+        <span>{t('skillBrowseFailed')}</span>
+        <button type="button" className="mc-catalog-btn" onClick={() => void loadDirectory(id, relPath)}>
+          {t('retry')}
+        </button>
+        <details><summary>{t('skillErrorDetails')}</summary>{browseErrors[key]}</details>
+      </div>
+    )
+    if (unbrowseable[key]) return <p className="mc-skill-browse-note">{t('skillBrowseUnavailable')}</p>
+    return renderEntries(tree.dirs[key], id, relPath) ?? <div className="mc-tree-row">…</div>
   }
 
   /** The row the 纳入管理 confirmation is for, so the dialog can name it and
@@ -284,11 +301,18 @@ export function SkillList(props: {
             </div>
             {open && (
               <div className="mc-skill-body">
+                {props.diagnostics?.shadowedSkills.filter(item => item.name === skill.id).map((item, index) => (
+                  <p className="mc-skill-browse-note" key={`shadowed:${index}`}>
+                    {t('diagnosticShadowed', { name: item.name, winner: item.selectedFrom, hidden: item.shadowedFrom })}
+                  </p>
+                ))}
+                {props.diagnostics?.undocumentedSkills.filter(item => item.name === skill.id).map(item => (
+                  <p className="mc-skill-browse-note" key="description">
+                    {t('diagnosticUndocumented', { name: item.name, summary: item.summary })}
+                  </p>
+                ))}
                 <div className="mc-tree">
-                  {browseErrors[`${skill.id}:`] !== undefined && (
-                    <div className="mc-preview-hint">{browseErrors[`${skill.id}:`]}</div>
-                  )}
-                  {renderEntries(tree.dirs[`${skill.id}:`], skill.id, '') ?? <div className="mc-tree-row">…</div>}
+                  {renderDirectory(skill.id, '')}
                 </div>
               </div>
             )}

@@ -70,18 +70,20 @@ dsh plugin --profile web remove @daweifu/capability-menu
 
 After installation, open **Settings** and select **Capability Menu** from the settings navigation to manage Tools and Skills.
 
-**Edit mode** follows the main conversation by default. Select a preset to edit its Tool and Skill tiers without switching conversations, even with no conversation open. Manual selection stays fixed until you select **Follow conversation** or reopen the panel. Each preset saves its tiers separately; new presets default to Resident.
+The **mode selector** beside the title follows the main conversation by default. Select a preset to edit its Tool and Skill tiers without switching conversations, even with no conversation open. Manual selection stays fixed until you select **Follow conversation** or reopen the panel. Each preset saves its tiers separately; new presets default to Resident.
+
+The mode selector sits next to the **Capability Menu** title, with a short description below. **Add capability**, **Policy & catalog**, the version, and **Feedback** appear in that order beside the Tools / Skills tabs, using matching small text without button borders. When an update is available, **Update to v…** replaces the version in place and opens the update confirmation dialog. Preview limitations, name collisions, and missing descriptions are explained when the affected Skill is expanded; read failures offer an inline retry. Modes that fail to load show a short notice that expands to reveal the cause and a retry button.
 
 | Task | How to do it |
 | --- | --- |
 | Change a tier | Click a capability's tier button; a server's tier-count button changes the currently displayed tools together. Changes save automatically and apply to subsequent requests. |
 | Find a capability | Use the filter below the tabs to search by name or group. Regex is supported and matching is case-insensitive. |
 | View details | Click a Tool to see its definition. Click a Skill to expand its files and preview them; content is rendered as Markdown. |
-| Register a capability | Click **Register** in the top right to add an MCP server or Skill directory; Skills accept local paths or public GitHub URLs. |
+| Add a capability | Click **Add capability** beside the tabs to add an MCP server or Skill directory; Skills accept local paths or public GitHub URLs. |
 | Edit or remove | Click **Edit** on a server group in Tools or a Skill row in Skills. |
 | Check and update Skills | Click **Check for updates** to review status and diffs, then update one or several Skills. Actions follow the current search filter. |
 | Associate a Skill source | Link a local Skill directory to a matching GitHub version. You can edit or unlink the source without removing the Skill files. |
-| View rules and on-demand catalog | Click **Policy &amp; catalog** on the right side of the page header. The catalog tab also sets the search description limit. |
+| View rules and on-demand catalog | Click **Policy &amp; catalog** beside the Tools / Skills tabs. The catalog tab also sets the search description limit. |
 | Edit search description | Set a Tool or Skill to **On-demand**, then click **Search description** beside it to edit a short version of the provider description. |
 
 - **MCP names**: Server groups omit the `mcp__server__` prefix. Hover for the full name; search and invocation still use the full ID.

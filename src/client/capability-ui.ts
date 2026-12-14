@@ -24,6 +24,8 @@ export type CapabilitySectionProps = CapabilitySectionInjected
 
 export type CapabilityKey =
   | 'editPreset'
+  | 'modeLoadFailed'
+  | 'skillBrowseFailed'
   | 'followSession'
   | 'currentPreset'
   | 'policySourceLabel'
@@ -207,7 +209,7 @@ export type CapabilityKey =
   | 'projectRootLabel'
   | 'skillBrowseUnavailable'
   | 'updateAvailable'
-  | 'newVersion'
+  | 'updateToVersion'
   | 'updateDialogTitle'
   | 'updateVersionComparison'
   | 'updateNpmNote'

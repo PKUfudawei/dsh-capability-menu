@@ -46,18 +46,18 @@ function SessionCapabilitySection(props: CapabilitySectionProps & { remote: Capa
   // silently redirecting subsequent changes to the live conversation.
   const missing = !!selected && !ids.includes(selected)
   const preset = missing ? null : selected || sessionPreset
+  const presetPicker = (
+    <select className="mc-preset-picker" aria-label={props.t('editPreset')} title={props.t('editPreset')}
+      value={selected} onChange={event => select(event.currentTarget.value)}>
+      <option value="">
+        {sessionPreset ? props.t('currentPreset', { preset: props.modeNames.name(sessionPreset) }) : props.t('followSession')}
+      </option>
+      {missing && <option value={selected} disabled>{selected}</option>}
+      {ids.map(id => <option key={id} value={id}>{props.modeNames.name(id)}</option>)}
+    </select>
+  )
   return (
     <>
-      <label className="mc-preset-picker">
-        {props.t('editPreset')}
-        <select value={selected} onChange={event => select(event.currentTarget.value)}>
-          <option value="">
-            {sessionPreset ? props.t('currentPreset', { preset: props.modeNames.name(sessionPreset) }) : props.t('followSession')}
-          </option>
-          {missing && <option value={selected} disabled>{selected}</option>}
-          {ids.map(id => <option key={id} value={id}>{props.modeNames.name(id)}</option>)}
-        </select>
-      </label>
       {props.policySaves.failures.map(([id, queue]) => (
         <div className="mc-notice" role="alert" key={id}>
           <span>{props.t('presetSaveFailed', { preset: props.modeNames.name(id) })}</span>
@@ -71,16 +71,19 @@ function SessionCapabilitySection(props: CapabilitySectionProps & { remote: Capa
         </div>
       ))}
       {preset === null ? (
-        <p className="mc-empty">{props.t('waitingPreset')}</p>
+        <>
+          <div className="mc-heading-row"><h2 className="mc-heading">{props.t('title')}</h2>{presetPicker}</div>
+          <p className="mc-empty">{props.t('waitingPreset')}</p>
+        </>
       ) : (
-        <ModeCapabilitySection key={selected ? 'manual:' + selected : binding!} {...props} preset={preset} />
+        <ModeCapabilitySection key={selected ? 'manual:' + selected : binding!} {...props} preset={preset} presetPicker={presetPicker} />
       )}
     </>
   )
 }
 
 function ModeCapabilitySection(
-  props: Omit<CapabilitySectionProps, 'remoteMount'> & { remote: CapabilityPolicyRemote; preset: string },
+  props: Omit<CapabilitySectionProps, 'remoteMount'> & { remote: CapabilityPolicyRemote; preset: string; presetPicker: ReactElement },
 ): ReactElement {
   const { preset, policySaves } = props
   const revision = useSyncExternalStore(policySaves.subscribe, policySaves.getSnapshot, policySaves.getSnapshot)
@@ -103,7 +106,7 @@ function ModeCapabilitySection(
   )
 }
 function CapabilityCatalogPanel(
-  props: Omit<CapabilitySectionProps, 'remoteMount'> & { remote: CapabilityPolicyRemote },
+  props: Omit<CapabilitySectionProps, 'remoteMount'> & { remote: CapabilityPolicyRemote; presetPicker: ReactElement },
 ): ReactElement {
   const {
     remote,
@@ -128,6 +131,9 @@ function CapabilityCatalogPanel(
 
   return (
     <section className="mc-section">
+      {state.status !== 'ready' && (
+        <div className="mc-heading-row"><h2 className="mc-heading">{t('title')}</h2>{props.presetPicker}</div>
+      )}
       {busy && !saveQueue.error && (
         <span className="mc-source" role="status">
           {t('policySavePending')}
@@ -169,6 +175,7 @@ function CapabilityCatalogPanel(
       )}
       {state.status === 'ready' && (
         <CapabilityCatalog
+          presetPicker={props.presetPicker}
           remote={remote}
           snapshot={state.snapshot}
           diagnostics={diagnostics}

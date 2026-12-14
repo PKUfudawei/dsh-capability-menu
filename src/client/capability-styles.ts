@@ -3,23 +3,32 @@ export {}
 /** Scoped stylesheet: injected once at module scope, like every official bundle. */
 const CAPABILITY_STYLE_ID = 'capability-menu-section-css'
 const CAPABILITY_MENU_CSS = `
-.mc-preset-picker{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--dsw-alias-label-secondary);margin-bottom:12px}
-.mc-preset-picker select{max-width:100%;font:inherit;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:6px 10px}
+.mc-preset-picker{box-sizing:border-box;height:30px;min-width:0;max-width:min(280px,100%);font:inherit;font-size:13px;font-weight:400;color:color-mix(in srgb,var(--dsw-alias-label-primary) 75%,var(--dsw-alias-label-secondary));background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:4px 10px;text-overflow:ellipsis}
 .mc-section{display:flex;flex-direction:column;gap:12px;color:var(--dsw-alias-label-primary)}
 .mc-policy-control{display:inline-flex;align-items:center;min-width:0;flex-shrink:0}
 @media(max-width:640px){.mc-group-header{flex-wrap:wrap}.mc-group-header .mc-server-meta{flex-wrap:wrap;width:100%;padding-left:22px;box-sizing:border-box}}
 .mc-heading{margin:0;font-size:18px;font-weight:600}
 .mc-heading-row{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
 .mc-heading-meta{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
-.mc-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-left:auto;min-width:0}
-.mc-feedback-link{flex:none;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:20px;white-space:nowrap;text-decoration:none}
-.mc-feedback-link:hover,.mc-feedback-link:focus-visible{color:#527a9c;text-decoration:underline;text-underline-offset:3px}
-.mc-feedback-link:focus-visible{outline:2px solid #527a9c;outline-offset:2px;border-radius:2px}
-body[data-ds-dark-theme] .mc-feedback-link:hover,body[data-ds-dark-theme] .mc-feedback-link:focus-visible{color:#96b6d1}
-body[data-ds-dark-theme] .mc-feedback-link:focus-visible{outline-color:#96b6d1}
+.mc-heading-actions{display:flex;align-items:baseline;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin-left:auto;min-width:0;font-weight:400}
+.mc-feedback-link{flex:none;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:20px;white-space:nowrap;text-decoration:none;cursor:pointer}
 .mc-desc{margin:0;color:var(--dsw-alias-label-tertiary);font-size:13px}
-@media(max-width:640px){.mc-heading-actions{width:100%;justify-content:flex-start;margin-left:0}}
-.mc-version{flex:none;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px;white-space:nowrap}
+.mc-mode-failure{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.mc-mode-failure>summary{cursor:pointer;color:var(--dsw-alias-state-error-primary)}
+.mc-mode-failure-body{padding:8px 0;overflow-wrap:anywhere}
+.mc-mode-failure-body p{margin:0 0 8px;white-space:pre-wrap}
+.mc-text-btn{border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:20px;padding:3px 0;cursor:pointer;white-space:nowrap}
+.mc-text-btn:not(:disabled):hover,.mc-feedback-link:hover{color:var(--dsw-alias-label-primary)}
+.mc-text-btn:disabled{cursor:default;opacity:.6}
+.mc-update-link{color:var(--dsw-alias-state-business-primary)}
+.mc-update-link:not(:disabled):hover{color:var(--dsw-alias-state-business-primary);text-decoration:underline;text-underline-offset:3px}
+.mc-text-btn:focus-visible,.mc-feedback-link:focus-visible,.mc-preset-picker:focus-visible,.mc-mode-failure>summary:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:3px}
+.mc-tabs .mc-heading-actions{gap:12px;padding-bottom:7px}
+.mc-skill-browse-note{margin:0;padding:8px 12px;font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
+.mc-skill-browse-error{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;font-size:12px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
+.mc-skill-browse-error details{width:100%;color:var(--dsw-alias-label-secondary)}
+.mc-skill-browse-error summary{cursor:pointer}
+.mc-version{flex:none;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px;white-space:nowrap;cursor:default}
 .mc-update-check{flex:none;white-space:nowrap}
 .mc-update-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;color:var(--dsw-alias-label-secondary);font-size:12px}
 .mc-update-dialog{width:min(500px,calc(100vw - 48px))}
@@ -27,12 +36,9 @@ body[data-ds-dark-theme] .mc-feedback-link:focus-visible{outline-color:#96b6d1}
 .mc-update-actions .mc-update-cancel{margin-right:auto}
 .mc-update-steps{display:flex;flex-direction:column;gap:8px}
 .mc-update-steps pre{margin:0;padding:10px 12px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:12px;white-space:pre-wrap;word-break:break-all}
-.mc-summary{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;align-items:center;padding-bottom:8px}
+.mc-summary{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin-left:auto}
 .mc-catalog-btn{border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:20px;padding:0 10px;cursor:pointer;white-space:nowrap}
 .mc-catalog-btn:hover{border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-interactive-bg-hover)}
-.mc-heading-actions .mc-catalog-btn{background:transparent}
-.mc-heading-actions .mc-catalog-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.mc-heading-actions .mc-catalog-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
 /* 忙碌态靠变淡表示，而不是换文案：换文案会改按钮宽度，把这行挤到第二行。 */
 .mc-catalog-btn:disabled{cursor:default;opacity:.6}
 .mc-catalog-tabs{padding:8px 16px 0}
@@ -69,14 +75,14 @@ body[data-ds-dark-theme] .mc-dot--disabled{--mc-dot:#b8abad}
 body[data-ds-dark-theme] .mc-chip--resident{color:#96b6d1}
 body[data-ds-dark-theme] .mc-chip--on-demand{color:#d4b26b}
 body[data-ds-dark-theme] .mc-chip--disabled{color:#b8abad}
-.mc-tabs{border-bottom:1px solid var(--dsw-alias-border-l2);display:flex;align-items:flex-end;justify-content:space-between;gap:22px}
+.mc-tabs{border-bottom:1px solid var(--dsw-alias-border-l2);display:flex;align-items:flex-end;justify-content:space-between;gap:8px 22px;flex-wrap:wrap}
 /* 名字过滤框：两个 tab 共用一条，宽度占满，与下方列表左对齐。
    它属于上面的主 tab 栏，不属于下面的列表，所以两侧都把 .mc-section 的 12px
    栏距收掉一部分：下划线—6px—输入框—8px—全局/项目 子页签文字（后者里的 4px
    是子页签自己的 padding-top）。改之前是 12+12=24px 和 12+4=16px，读起来像
    两个不相干的块。 */
-.mc-filter{display:flex;padding-top:0;margin-top:-6px;margin-bottom:-8px}
-.mc-filter input{box-sizing:border-box;width:100%;min-width:0;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;font-size:13px;line-height:18px}
+.mc-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding-top:0;margin-top:-6px;margin-bottom:-8px}
+.mc-filter input{box-sizing:border-box;flex:1 1 180px;width:0;min-width:140px;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;font-size:13px;line-height:18px}
 .mc-filter input:hover{border-color:var(--dsw-alias-border-l3)}
 .mc-filter input:focus{outline:none;border-color:var(--dsw-alias-label-tertiary);box-shadow:inset 0 0 0 1px var(--dsw-alias-label-tertiary)}
 /* Skills source tabs (global/project/preset): same underline chrome, no right-side summary. */
