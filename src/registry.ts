@@ -9,7 +9,7 @@ import z from '@deepseek-ai/schemastery'
 import type { ScopeKey } from '@deepseek-ai/dsh-scope'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { JsonSchemaNode, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
-import { getUnfilteredToolSchemas } from './tool-admission.ts'
+import { getPtcToolBinding, getUnfilteredToolSchemas } from './tool-admission.ts'
 import { isModelInvocable, type SkillSummary } from '@deepseek-ai/dsh-skill'
 import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -1090,7 +1090,12 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       if (record === undefined) return undefined
 
       if (record.kind === 'tool') {
-        const definition = ctx.tools.get(record.name, context.scope)
+        let definition = ctx.tools.get(record.name, context.scope)
+        if (definition === undefined) {
+          // PTC roots expose only run_code through tools.get. Their program
+          // bindings live in root.bindings(agent, step).
+          definition = getPtcToolBinding(ctx.tools, context.scope, record.name)?.definition
+        }
         if (definition === undefined) return undefined
         return {
           id: record.id,

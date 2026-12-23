@@ -12,6 +12,8 @@ import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { isModelInvocable, renderSkillContent, type SkillResourceBase } from '@deepseek-ai/dsh-skill'
+import { getPtcToolBinding } from './tool-admission.ts'
+import { runWithPtcForward } from './ptc-admission.ts'
 
 export const name = 'capability-menu-invoke'
 export const inject = ['capability', 'tools', 'skills']
@@ -202,7 +204,14 @@ export function apply(ctx: Context, config: Config = {}): void {
         // On-demand tools are omitted from the prompt assembly, not from the
         // caller's tool view. Resolve in that view so session restrictions and
         // preset-scoped definitions apply to both resolve and execution.
-        const definition = ctx.tools.get(capability.name, exec.agent)
+        let definition = ctx.tools.get(capability.name, exec.agent)
+        let ptcTarget: ReturnType<typeof getPtcToolBinding> | undefined
+        if (definition === undefined) {
+          // PTC roots expose only run_code through tools.get. Their program
+          // bindings live in root.bindings(agent, step).
+          ptcTarget = getPtcToolBinding(ctx.tools, exec.agent, capability.name)
+          definition = ptcTarget?.definition
+        }
         if (definition === undefined) {
           throw new Error(`meta_invoke: tool "${capability.name}" is not available`)
         }
@@ -243,14 +252,34 @@ export function apply(ctx: Context, config: Config = {}): void {
         // root's entry directly and only enforces a step's declarations when a
         // step is passed, so omitting it is what keeps an On-demand target
         // reachable after admission hid it from the model's own tool list.
-        const result = (await ctx.tools.execute({
-          calls: [{
-            type: 'tool-call', id: ToolCallId(`${exec.callId}:meta:${id}`),
-            name: capability.name, arguments: JSON.stringify(forwarded),
-          }],
-          signal: exec.signal,
-          agent: exec.agent,
-        })).results[0]?.result
+        const call = {
+          type: 'tool-call' as const, id: ToolCallId(`${exec.callId}:meta:${id}`),
+          name: capability.name, arguments: JSON.stringify(forwarded),
+        }
+        let result: Awaited<ReturnType<typeof ctx.tools.execute>>['results'][number]['result'] | undefined
+        if (ptcTarget !== undefined) {
+          // The generic tools.execute() path resolves root.get(name), which is
+          // only run_code on a PTC root. Dispatch through the root's official
+          // pipeline instead, under the short-lived bypass checked by
+          // ptc-admission.ts. The model's own programs never carry that bypass.
+          const pipeline = (ptcTarget.root as { pipeline?: unknown }).pipeline
+          if (pipeline === undefined) {
+            throw new Error(`meta_invoke: tool "${capability.name}" has no PTC execution pipeline`)
+          }
+          const { executeToolBatch } = await import('@deepseek-ai/dsh-tools/pipeline')
+          result = (await runWithPtcForward(ptcTarget.root, () => executeToolBatch({
+            calls: [call],
+            signal: exec.signal,
+            agent: exec.agent,
+            maxParallelToolCalls: 1,
+          }, pipeline as never))).results[0]?.result
+        } else {
+          result = (await ctx.tools.execute({
+            calls: [call],
+            signal: exec.signal,
+            agent: exec.agent,
+          })).results[0]?.result
+        }
         if (result === undefined) throw new Error(`meta_invoke: ${capability.name} returned no result`)
         if (result.isError) {
           const message = result.content.map(block => block.type === 'text' ? block.text : `[${block.type} content]`).join('\n')
