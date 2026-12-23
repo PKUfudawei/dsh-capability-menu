@@ -262,11 +262,17 @@ export function apply(ctx: Context, config: Config = {}): void {
           // only run_code on a PTC root. Dispatch through the root's official
           // pipeline instead, under the short-lived bypass checked by
           // ptc-admission.ts. The model's own programs never carry that bypass.
-          const pipeline = (ptcTarget.root as { pipeline?: unknown }).pipeline
+          const { executeToolBatch, ToolExecutionPipeline } = await import('@deepseek-ai/dsh-tools/pipeline')
+          let pipeline = (ptcTarget.root as { pipeline?: unknown }).pipeline
           if (pipeline === undefined) {
-            throw new Error(`meta_invoke: tool "${capability.name}" has no PTC execution pipeline`)
+            // A facade root (dsh-flash-presets) hides its registry in a closure
+            // and has no pipeline; the binding definition is enough to run the
+            // target through the host's ordinary execution pipeline.
+            const definition = ptcTarget.definition
+            pipeline = new ToolExecutionPipeline(ctx, {
+              get: (name: string) => name === capability.name ? definition : undefined,
+            })
           }
-          const { executeToolBatch } = await import('@deepseek-ai/dsh-tools/pipeline')
           result = (await runWithPtcForward(ptcTarget.root, () => executeToolBatch({
             calls: [call],
             signal: exec.signal,

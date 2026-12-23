@@ -15,8 +15,8 @@ import type { ScopeKey } from '@deepseek-ai/dsh-scope'
 /** Minimum surface a PTC program root exposes to admission. */
 export interface PtcRoot {
   bindings: (scope?: ScopeKey, toolStep?: unknown) => readonly ToolDefinition[]
-  binding: (name: string, scope?: ScopeKey, toolStep?: unknown) => ToolDefinition | undefined
-  renderSdk: (toolStep: unknown) => string
+  binding?: (name: string, scope?: ScopeKey, toolStep?: unknown) => ToolDefinition | undefined
+  renderSdk?: (toolStep: unknown) => string
   pipeline?: unknown
   [key: string]: unknown
 }
@@ -29,7 +29,7 @@ interface StepProjection {
 interface RootRecord {
   root: PtcRoot
   rawBindings: PtcRoot['bindings']
-  rawBinding: PtcRoot['binding']
+  rawBinding: (name: string, scope?: ScopeKey, toolStep?: unknown) => ToolDefinition | undefined
   ownBindings: PropertyDescriptor | undefined
   ownBinding: PropertyDescriptor | undefined
   steps: WeakMap<object, StepProjection>
@@ -52,6 +52,18 @@ export function isPtcRoot(root: unknown): root is PtcRoot {
     && typeof (root as PtcRoot).bindings === 'function'
     && typeof (root as PtcRoot).binding === 'function'
     && typeof (root as PtcRoot).renderSdk === 'function'
+}
+
+/**
+ * A preset may mount its own PTC registry inside a closure and select a plain
+ * facade as root (dsh-flash-presets does this). Such a facade exposes
+ * `bindings()` but not `binding()` / `renderSdk()`; its SDK text is rendered
+ * from the closure, so admission has to filter `tools:sdk` separately.
+ */
+export function isHybridRoot(root: unknown): root is PtcRoot {
+  return root !== null && typeof root === 'object'
+    && typeof (root as PtcRoot).bindings === 'function'
+    && !isPtcRoot(root)
 }
 
 /**
@@ -92,7 +104,7 @@ export function createPtcAdmission(
     if (typeof service.selectBaseRoot !== 'function') return undefined
     try {
       const root = service.selectBaseRoot(scope)
-      return isPtcRoot(root) ? root : undefined
+      return isPtcRoot(root) || isHybridRoot(root) ? root : undefined
     } catch {
       // No root selected for this scope (for example before mount).
       return undefined
@@ -139,8 +151,11 @@ export function createPtcAdmission(
     const existing = roots.get(root)
     if (existing !== undefined) return existing
     const rawBindings = root.bindings
-    const rawBinding = root.binding
-    if (typeof rawBindings !== 'function' || typeof rawBinding !== 'function') return undefined
+    if (typeof rawBindings !== 'function') return undefined
+    const ownBindingMethod = typeof root.binding === 'function' ? root.binding : undefined
+    const rawBinding: RootRecord['rawBinding'] = ownBindingMethod !== undefined
+      ? (name, scope, toolStep) => ownBindingMethod.call(root, name, scope, toolStep)
+      : (name, scope) => rawBindings.call(root, scope, undefined).find(definition => definition.name === name)
     const ownBindings = Object.getOwnPropertyDescriptor(root, 'bindings')
     const ownBinding = Object.getOwnPropertyDescriptor(root, 'binding')
     const rec: RootRecord = {
@@ -154,15 +169,17 @@ export function createPtcAdmission(
       return getBinding(rec, name, scope, toolStep)
     }
     rec.wrappedBindings = wrappedBindings
-    rec.wrappedBinding = wrappedBinding
     roots.set(root, rec)
     try {
       Object.defineProperty(root, 'bindings', {
         value: wrappedBindings, configurable: true, writable: true,
       })
-      Object.defineProperty(root, 'binding', {
-        value: wrappedBinding, configurable: true, writable: true,
-      })
+      if (ownBindingMethod !== undefined) {
+        rec.wrappedBinding = wrappedBinding
+        Object.defineProperty(root, 'binding', {
+          value: wrappedBinding, configurable: true, writable: true,
+        })
+      }
     } catch (error) {
       roots.delete(root)
       warn(`capability-policy: cannot attach PTC binding admission: ${String(error)}`)
@@ -245,7 +262,7 @@ export function createPtcAdmission(
 
   function discover(scope?: ScopeKey): PtcRoot | undefined {
     const root = findRoot(scope)
-    if (!isPtcRoot(root)) return undefined
+    if (!isPtcRoot(root) && !isHybridRoot(root)) return undefined
     return ensure(root) === undefined ? undefined : root
   }
 
@@ -283,7 +300,7 @@ export function createPtcAdmission(
         if (rec.ownBindings !== undefined) Object.defineProperty(root, 'bindings', rec.ownBindings)
         else Reflect.deleteProperty(root, 'bindings')
       }
-      if (root.binding === rec.wrappedBinding) {
+      if (rec.wrappedBinding !== undefined && root.binding === rec.wrappedBinding) {
         if (rec.ownBinding !== undefined) Object.defineProperty(root, 'binding', rec.ownBinding)
         else Reflect.deleteProperty(root, 'binding')
       }

@@ -1,8 +1,8 @@
 import { symbols, type Context } from '@deepseek-ai/cordis'
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+import { projectToolSchema, type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ScopeKey } from '@deepseek-ai/dsh-scope'
-import { createPtcAdmission, isManagedScope, type PtcRoot } from './ptc-admission.ts'
+import { createPtcAdmission, isHybridRoot, isManagedScope, type PtcRoot } from './ptc-admission.ts'
 
 type Admission = (name: string, agent: Agent) => boolean
 type ToolRegistry = Pick<Context['tools'], 'getAll'>
@@ -47,6 +47,65 @@ export function getPtcToolBinding(
   return state ? state.ptc.rawDefinition(scope as ScopeKey | undefined, name) : undefined
 }
 
+/**
+ * A preset that hides a PTC registry behind a plain facade (dsh-flash-presets)
+ * renders its `tools:sdk` section from the closure, so wrapping the facade's
+ * `bindings()` cannot change that text. Re-render it from the facade's raw
+ * bindings and the current admission set. Native PTC roots are skipped: their
+ * `renderSdk()` already goes through the wrapped `bindings()`.
+ */
+function installHybridSdkFilter(ctx: Context, state: AdmissionState): void {
+  if (typeof ctx.on !== 'function' || typeof ctx.get !== 'function') return
+  ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
+    const resolved = await next()
+    if (!resolved || !Array.isArray(resolved.sections)) return resolved
+    const ctxInfo = context as unknown as { scope?: unknown; toolStep?: { agent?: unknown } }
+    const agent = ctxInfo.toolStep?.agent ?? ctxInfo.scope
+    if (!isManagedScope(agent)) return resolved
+    let root: unknown
+    try {
+      const service = ctx.tools as unknown as { selectBaseRoot?: (scope?: ScopeKey) => unknown }
+      root = service.selectBaseRoot?.(agent)
+    } catch {
+      return resolved
+    }
+    if (!isHybridRoot(root)) return resolved
+    const raw = state.ptc.rawSyntax(agent)
+    if (raw.length === 0) return resolved
+    const admit = [...state.policies].at(-1)
+    const admitted = admit ? raw.filter(definition => admit(definition.name, agent as Agent)) : raw
+    if (admitted.length === raw.length) return resolved
+    let format: unknown
+    try {
+      format = (ctx.get('ptcRuntime' as never) as { programFormat?: unknown } | undefined)?.programFormat
+    } catch {
+      format = undefined
+    }
+    if (typeof format !== 'string') return resolved
+    let text: string | undefined
+    try {
+      const specifier = '@deepseek-ai/dsh-tool-registry-ptc'
+      const renderer = await import(specifier) as {
+        renderToolsSdk?: (schemas: unknown[], format: string) => string
+      }
+      if (typeof renderer.renderToolsSdk !== 'function') return resolved
+      text = renderer.renderToolsSdk(admitted.map(definition => ({
+        ...projectToolSchema(definition, false),
+        output: definition.output.schema,
+      })), format)
+    } catch {
+      return resolved
+    }
+    let touched = false
+    const sections = resolved.sections.map(section => {
+      if (section?.name !== 'tools:sdk' || typeof section.text !== 'string' || section.text.length === 0) return section
+      touched = true
+      return { ...section, text }
+    })
+    return touched ? { ...resolved, sections } : resolved
+  })
+}
+
 export function installToolAdmission(ctx: Context, isAdmitted: Admission): boolean {
   const target = backingTools(ctx.tools)
   let state = installations.get(target)
@@ -83,6 +142,7 @@ export function installToolAdmission(ctx: Context, isAdmitted: Admission): boole
       ),
     }
     installations.set(target, state)
+    installHybridSdkFilter(ctx, state)
     state.ptc.discover(undefined)
   }
   const policy: Admission = (name, agent) => {

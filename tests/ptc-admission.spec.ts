@@ -9,6 +9,44 @@ const def = (name: string, extra: Record<string, unknown> = {}) => ({
   name, description: name, parameters: { type: 'object', properties: {} }, ...extra,
 }) as unknown as ToolDefinition
 
+function setupHybrid(bindings: ToolDefinition[]) {
+  const rawBindings = vi.fn(() => bindings)
+  // The shape dsh-flash-presets selects: a closure facade with bindings() only.
+  const root = {
+    bindings: rawBindings,
+    get: vi.fn(),
+    getAll: vi.fn(() => [def('run_code')]),
+    register: vi.fn(),
+    include: vi.fn(),
+  }
+  const target = {
+    getAll: vi.fn(() => [def('run_code')]),
+    selectBaseRoot: vi.fn(() => root),
+  }
+  const disposers: (() => void)[] = []
+  const ctx = {
+    tools: target,
+    logger: { warn: vi.fn() },
+    effect: (start: () => () => void) => disposers.push(start()),
+  } as unknown as Context
+  return { root, target, ctx, disposers, rawBindings }
+}
+
+it('treats a closure facade root (flash-presets) as a PTC catalog and filters its bindings', () => {
+  const f = setupHybrid([def('a'), def('b')])
+  installToolAdmission(f.ctx, name => name === 'a')
+  const agent = { id: 'current' } as Agent
+
+  expect(getUnfilteredToolSchemas(f.target as never, agent).map(item => item.name)).toEqual(['run_code', 'a', 'b'])
+  expect(getPtcToolBinding(f.target as never, agent, 'b')?.definition.name).toBe('b')
+  expect(f.root.bindings(agent).map(item => item.name)).toEqual(['a'])
+  // The facade never had a binding() method; admission must not add one.
+  expect('binding' in f.root).toBe(false)
+
+  f.disposers.forEach(dispose => dispose())
+  expect(f.root.bindings(agent).map(item => item.name)).toEqual(['a', 'b'])
+})
+
 function setup(bindings: ToolDefinition[]) {
   const rawBindings = vi.fn(() => bindings)
   const rawBinding = vi.fn((name: string) => bindings.find(item => item.name === name))

@@ -1,5 +1,5 @@
 import { type Context } from '@deepseek-ai/cordis';
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
+import { type ToolDefinition } from '@deepseek-ai/dsh-tools';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { ScopeKey } from '@deepseek-ai/dsh-scope';
 import { type PtcRoot } from './ptc-admission.ts';
