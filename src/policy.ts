@@ -30,6 +30,7 @@ import z from '@deepseek-ai/schemastery'
 import type { PromptAssembly, PromptPresentation } from '@deepseek-ai/dsh-system-prompt'
 import { dirname, join } from 'node:path'
 import { installSkillCatalog } from './skill-catalog.ts'
+import { installSkillDirectoryAdmission } from './skill-directory-admission.ts'
 import {
   emptyOverrides,
   presetOf,
@@ -685,6 +686,8 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }
     return next()
   })
+
+  installSkillDirectoryAdmission(ctx, (name, agent) => service.isResidentSkill(name, agent))
 
   installSkillCatalog(
     ctx,

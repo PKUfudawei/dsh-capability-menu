@@ -136,6 +136,8 @@ Bug reports, documentation fixes, and code contributions are welcome. See [CONTR
 
 ### PTC compatibility
 
+Deep PTC’s `deep_ptc_tools(action:"skills")` lists only resident skills for the current mode, filtering before search and pagination. On-demand skills remain discoverable through `meta_search` and loadable through `meta_invoke`. On-demand controls catalog disclosure: direct `skill()` loading by a known name remains allowed; disabled skills cannot be loaded.
+
 PTC / Deep PTC tool bindings follow the current mode policy. For closure-based flash-presets roots, on-demand tools are hidden by rebuilding `tools:sdk`. The renderer is supplied by the `@deepseek-ai/dsh-tool-registry-ptc` peer dependency; keep it aligned with the host version. Rendering failures log a warning and retain the original SDK. The flash closure may still call on-demand tools by name; execution hooks reject disabled tools.
 
 ## License
