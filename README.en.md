@@ -134,6 +134,10 @@ The policy dialog lists the current mode's effective tool and skill tiers for in
 
 Bug reports, documentation fixes, and code contributions are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) for the workflow and merge criteria. Issues and pull requests may be written in English or Chinese.
 
+### PTC compatibility
+
+PTC / Deep PTC tool bindings follow the current mode policy. For closure-based flash-presets roots, on-demand tools are hidden by rebuilding `tools:sdk`. The renderer is supplied by the `@deepseek-ai/dsh-tool-registry-ptc` peer dependency; keep it aligned with the host version. Rendering failures log a warning and retain the original SDK. The flash closure may still call on-demand tools by name; execution hooks reject disabled tools.
+
 ## License
 
 This project is licensed under the [Apache License 2.0](LICENSE).
