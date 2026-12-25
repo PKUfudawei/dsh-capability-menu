@@ -134,6 +134,10 @@ dsh plugin --profile web remove @daweifu/capability-menu
 
 欢迎提交问题、文档修正和代码。贡献流程与合入标准见 [CONTRIBUTING.md](./CONTRIBUTING.md)；issue 和 PR 可以使用中文或英文。
 
+### PTC 兼容性
+
+PTC / Deep PTC 的工具绑定按当前模式策略过滤。flash-presets 的闭包式 root 通过重渲染 `tools:sdk` 隐藏按需工具；渲染器由 peer dependency `@deepseek-ai/dsh-tool-registry-ptc` 提供，请与宿主版本保持一致。若渲染失败，会记录警告并保留原 SDK。flash 闭包内部仍可能按名字调用按需工具；禁用工具由执行钩子拒绝。
+
 ## License
 
 本项目遵循 [Apache License 2.0](LICENSE)。

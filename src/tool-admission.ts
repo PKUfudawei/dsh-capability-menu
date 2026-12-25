@@ -88,12 +88,13 @@ function installHybridSdkFilter(ctx: Context, state: AdmissionState): void {
       const renderer = await import(specifier) as {
         renderToolsSdk?: (schemas: unknown[], format: string) => string
       }
-      if (typeof renderer.renderToolsSdk !== 'function') return resolved
+      if (typeof renderer.renderToolsSdk !== 'function') throw new Error('PTC SDK renderer is unavailable')
       text = renderer.renderToolsSdk(admitted.map(definition => ({
         ...projectToolSchema(definition, false),
         output: definition.output.schema,
       })), format)
-    } catch {
+    } catch (error) {
+      ctx.logger.warn(`capability-policy: cannot filter PTC SDK; original SDK retained: ${String(error)}`)
       return resolved
     }
     let touched = false
@@ -115,6 +116,9 @@ export function installToolAdmission(ctx: Context, isAdmitted: Admission): boole
     const previous = Object.getOwnPropertyDescriptor(target, 'getAll')
     const policies = new Set<Admission>()
     const wrapped: Reader = function (this: ToolRegistry, scope?: ScopeKey) {
+      // A preset can mount or replace its root after policy installation.
+      // Attach before declarations/SDK rendering, without relying on catalog refresh.
+      state?.ptc.discover(scope)
       const all = read.call(this, scope)
       if (!isManagedScope(scope)) return all
       const admit = [...policies].at(-1)

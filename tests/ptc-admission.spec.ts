@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+import { defineTool, type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { installToolAdmission, getPtcToolBinding, getUnfilteredToolSchemas } from '../src/tool-admission.ts'
 import { runWithPtcForward } from '../src/ptc-admission.ts'
 
@@ -123,4 +123,49 @@ it('marks admitted bindings resident in Deep PTC so its compact catalog keeps th
   // The on-demand tool is not decorated into the Deep PTC surface.
   expect(runWithPtcForward(f.root as never, () => f.root.bindings(agent).map(item => item.name)))
     .toEqual(['a', 'b', 'deep_ptc_tools'])
+})
+
+
+it('attaches admission before declarations for a late-mounted or replaced scoped root', () => {
+  const f = setup([def('a'), def('b')])
+  let current: typeof f.root | undefined
+  f.target.selectBaseRoot.mockImplementation(() => {
+    if (!current) throw new Error('root not mounted')
+    return current
+  })
+  installToolAdmission(f.ctx, name => name === 'a')
+  const agent = { id: 'late-session' } as Agent
+  for (const root of [f.root, setup([def('a'), def('b')]).root]) {
+    current = root
+    // Do not read the capability catalog first: model declarations must suffice.
+    f.target.getAll(agent)
+    expect(root.bindings(agent).map(item => item.name)).toEqual(['a'])
+    expect(root.binding('b', agent)).toBeUndefined()
+  }
+  f.disposers.forEach(dispose => dispose())
+  expect(current!.bindings(agent).map(item => item.name)).toEqual(['a', 'b'])
+})
+
+
+it('renders only admitted hybrid bindings with the installed PTC SDK renderer', async () => {
+  const tool = (name: string) => defineTool({
+    name, description: name, parameters: {},
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    execute: async () => 'ok',
+  })
+  const f = setupHybrid([tool('visible_tool'), tool('hidden_tool')])
+  const on = vi.fn()
+  Object.assign(f.ctx, { on, get: () => ({ programFormat: 'function-body' }) })
+  installToolAdmission(f.ctx, name => name === 'visible_tool')
+  const hook = on.mock.calls.find(([event]) => event === 'system-prompt/assemble')![1]
+  const assembly = { sections: [
+    { name: 'tools:sdk', text: 'unfiltered SDK with hidden_tool' },
+    { name: 'other', text: 'unchanged' },
+  ] }
+  const resolved = await hook(assembly, { scope: { id: 'current' } }, async () => assembly)
+  expect(resolved.sections[0].text).toContain('visible_tool')
+  expect(resolved.sections[0].text).not.toContain('hidden_tool')
+  expect(resolved.sections[1]).toBe(assembly.sections[1])
+  expect(f.ctx.logger.warn).not.toHaveBeenCalled()
+  f.disposers.forEach(dispose => dispose())
 })
