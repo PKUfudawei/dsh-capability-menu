@@ -136,6 +136,8 @@ dsh plugin --profile web remove @daweifu/capability-menu
 
 ### PTC 兼容性
 
+Deep PTC 的 `deep_ptc_tools(action:"skills")` 仅列出当前模式的常驻技能，过滤发生在搜索和分页之前；按需技能仍可通过 `meta_search` 发现并由 `meta_invoke` 加载。按需是目录披露策略，已知名字的直接 `skill()` 加载仍允许；禁用技能则拒绝加载。
+
 PTC / Deep PTC 的工具绑定按当前模式策略过滤。flash-presets 的闭包式 root 通过重渲染 `tools:sdk` 隐藏按需工具；渲染器由 peer dependency `@deepseek-ai/dsh-tool-registry-ptc` 提供，请与宿主版本保持一致。若渲染失败，会记录警告并保留原 SDK。flash 闭包内部仍可能按名字调用按需工具；禁用工具由执行钩子拒绝。
 
 ## License
