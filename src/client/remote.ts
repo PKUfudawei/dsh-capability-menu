@@ -25,7 +25,7 @@ function strictCodec(typeSymbol: string, schema: { parse(value: unknown): unknow
 export interface PolicyChoice {
   kind: 'tools' | 'skills'
   id: string
-  tier: 'resident' | 'on-demand' | 'disabled' | null
+  tier: 'resident' | 'on-demand' | 'disabled'
 }
 export interface CapabilityRow {
   readonly policySource?: string
@@ -337,7 +337,7 @@ const searchMetadataUpdate$schema = z.object({
 const choiceSchema = z.object({
   kind: z.enum(['tools', 'skills']),
   id: z.string().min(1),
-  tier: z.enum(['resident', 'on-demand', 'disabled']).nullable(),
+  tier: z.enum(['resident', 'on-demand', 'disabled']),
 })
 const syncPreviewSchema = z.object({
   source: z.string(), revision: z.string(),

@@ -44,10 +44,6 @@ export const inject = ['slots', 'locale', 'remote', 'sessions', 'remote.agentPre
 /** Register the 能力菜单 section once `settings.section` is on the ledger. */
 export function apply(ctx: ClientContext): void {
   const zh = {
-    sharedDefaults: '所有模式 · 统一默认',
-    sharedDefaultsHelp: '未单独设置的能力继承统一默认，新模式自动生效。已有模式设置和旧规则保持不变；点击「恢复继承」可改用统一默认。',
-    sharedSource: '统一默认', defaultSource: '内置默认', legacySource: '旧模式规则', modeSource: '模式设置',
-    restoreDefault: '恢复默认', restoreInheritance: '恢复继承',
     syncSkills: '同步技能到其他模式', syncHelp: '将「{mode}」当前有效的技能档位复制为目标模式的独立设置。之后各模式可单独修改。',
     syncTargets: '目标模式', syncAll: '全部其他模式', syncCounts: '常驻 {resident} / 按需 {demand} / 禁用 {disabled}；改变 {changed} 项',
     syncSkipped: '目标模式不可用，跳过：{names}', syncConfirm: '确认同步', syncPreview: '预览覆盖', syncComplete: '技能设置已同步', syncSaveFirst: '请先重试未保存的档位。',
@@ -249,10 +245,6 @@ export function apply(ctx: ClientContext): void {
     skillBrowseUnavailable: '此技能未提供可浏览的文件目录。',
   } satisfies Record<CapabilityKey, string>
   const en = {
-    sharedDefaults: 'All modes · Shared defaults',
-    sharedDefaultsHelp: 'Capabilities without mode settings inherit these defaults, including in new modes. Existing choices and legacy rules stay unchanged; select Restore inheritance to use shared defaults.',
-    sharedSource: 'Shared default', defaultSource: 'Built-in default', legacySource: 'Legacy mode rule', modeSource: 'Mode setting',
-    restoreDefault: 'Restore default', restoreInheritance: 'Restore inheritance',
     syncSkills: 'Sync skills to other modes', syncHelp: 'Copy the effective skill tiers from “{mode}” into independent destination settings. Each mode remains editable afterwards.',
     syncTargets: 'Destination modes', syncAll: 'All other modes', syncCounts: 'Resident {resident} / On-demand {demand} / Disabled {disabled}; {changed} changed',
     syncSkipped: 'Unavailable in destination, skipped: {names}', syncConfirm: 'Confirm sync', syncPreview: 'Preview changes', syncComplete: 'Skill settings synced', syncSaveFirst: 'Retry unsaved tier changes first.',

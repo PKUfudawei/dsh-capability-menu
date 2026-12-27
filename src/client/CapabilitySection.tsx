@@ -7,7 +7,6 @@ import { CapabilityCatalog } from './CapabilityCatalog.tsx'
 import type { CapabilityPolicyRemote } from './catalog-client.ts'
 import { currentPresetKey } from './current-preset.ts'
 import { useCapabilityCatalog } from './useCapabilityCatalog.ts'
-import { SHARED_POLICY } from '../policy-defaults.ts'
 import { SkillSyncDialog } from './SkillSyncDialog.tsx'
 export type { CapabilityKey, CapabilitySectionInjected, CapabilitySectionProps } from './capability-ui.ts'
 export function CapabilitySection(props: CapabilitySectionProps): ReactElement {
@@ -46,7 +45,7 @@ function SessionCapabilitySection(props: CapabilitySectionProps & { remote: Capa
   const sessionPreset = binding ? (JSON.parse(binding) as [string, string])[1] : null
   // If a manually selected preset disappears, stop editing rather than
   // silently redirecting subsequent changes to the live conversation.
-  const missing = !!selected && selected !== SHARED_POLICY && !ids.includes(selected)
+  const missing = !!selected && !ids.includes(selected)
   const preset = missing ? null : selected || sessionPreset
   const presetPicker = (
     <select className="mc-preset-picker" aria-label={props.t('editPreset')} title={props.t('editPreset')}
@@ -54,7 +53,6 @@ function SessionCapabilitySection(props: CapabilitySectionProps & { remote: Capa
       <option value="">
         {sessionPreset ? props.t('currentPreset', { preset: props.modeNames.name(sessionPreset) }) : props.t('followSession')}
       </option>
-      <option value={SHARED_POLICY}>{props.t('sharedDefaults')}</option>
       {missing && <option value={selected} disabled>{selected}</option>}
       {ids.map(id => <option key={id} value={id}>{props.modeNames.name(id)}</option>)}
     </select>
@@ -103,9 +101,8 @@ function ModeCapabilitySection(
     })
   }, [props.remote, preset])
   return (
-    <CapabilityModeContext.Provider value={{ preset, modeName: props.modeNames.name, revision, t: props.t, inherit: (id, kind) => policySaves.forPreset(preset).enqueue([{ id, kind, tier: null }]) }}>
-      {preset === SHARED_POLICY && <p className="mc-empty">{props.t('sharedDefaultsHelp')}</p>}
-      <CapabilityCatalogPanel {...props} remote={remote} presetPicker={<>{props.presetPicker}{preset !== SHARED_POLICY && <SkillSyncDialog remote={props.remote} source={preset} modeNames={props.modeNames} saves={policySaves} t={props.t} />}</>} />
+    <CapabilityModeContext.Provider value={{ preset, modeName: props.modeNames.name, revision, t: props.t }}>
+      <CapabilityCatalogPanel {...props} remote={remote} presetPicker={<>{props.presetPicker}<SkillSyncDialog remote={props.remote} source={preset} modeNames={props.modeNames} saves={policySaves} t={props.t} /></>} />
     </CapabilityModeContext.Provider>
   )
 }

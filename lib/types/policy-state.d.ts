@@ -10,6 +10,8 @@ export interface ModePolicy {
     choices: PolicyOverrides;
     /** Explicit inheritance bypasses frozen legacy rules for these entries. */
     inherit?: InheritedChoices;
+    /** Independent snapshot retained when removing the experimental shared defaults. */
+    fallback?: PolicyOverrides;
 }
 export interface TierState {
     readonly tool: Map<string, CapabilityClass>;
@@ -41,7 +43,10 @@ export declare function editPolicies(state: MenuState, batches: {
     preset: string;
     changes: PolicyEdit[];
 }[]): MenuState;
-/** All selected modes and shared defaults commit with one atomic rename. */
+/** Freeze v5 defaults into existing modes only. Future modes have no fallback. */
+export declare function freezeSharedDefaults(state: MenuState, modeIds: readonly string[]): MenuState;
+export declare function migrateSharedDefaults(file: string, modeIds: readonly string[]): Promise<MenuState>;
+/** All selected modes commit with one atomic rename. */
 export declare function writePolicyBatch(file: string, batches: {
     preset: string;
     changes: PolicyEdit[];

@@ -7,18 +7,18 @@ import { writePolicyBatch } from '../src/policy-state.ts'
 import { SHARED_POLICY } from '../src/policy-defaults.ts'
 
 describe('unified menu state', () => {
-  it('commits shared defaults and multiple independent modes without losing concurrent search writes', async () => {
+  it('commits multiple independent modes without losing concurrent search writes', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-menu-batch-'))
     const file = join(dir, 'state.json')
     await initializeModePolicies(file, {})
     await Promise.all([
-      writePolicyBatch(file, [{ preset: SHARED_POLICY, changes: [{ kind: 'skills', id: 'A', tier: 'disabled' }] }, ...['one', 'two'].map(preset => ({ preset, changes: [{ kind: 'skills' as const, id: 'A', tier: 'resident' as const }] }))]),
+      writePolicyBatch(file, ['one', 'two'].map(preset => ({ preset, changes: [{ kind: 'skills' as const, id: 'A', tier: 'resident' as const }] }))),
       writeSearchState(file, { description: { key: 'skill:A', value: 'A summary' } }),
     ])
-    await writePolicyBatch(file, [{ preset: 'one', changes: [{ kind: 'skills', id: 'A', tier: null }] }])
+    await writePolicyBatch(file, [{ preset: 'one', changes: [{ kind: 'skills', id: 'A', tier: 'disabled' }] }])
     const state = await readMenuState(file)
-    expect(state.defaults?.skills.A).toBe('disabled')
-    expect(state.modes?.one.inherit?.skills).toEqual(['A'])
+    expect(state.defaults).toBeUndefined()
+    expect(state.modes?.one.choices.skills.A).toBe('disabled')
     expect(state.modes?.two.choices.skills.A).toBe('resident')
     expect(state.search.descriptions.get('skill:A')).toBe('A summary')
     const before = await readFile(file, 'utf8')

@@ -4,7 +4,8 @@ import { mkdir, readFile, rename, rmdir, stat, unlink, writeFile } from 'node:fs
 import { dirname } from 'node:path'
 import { emptyOverrides, validateOverrides, type PolicyOverrides } from './preset-policy.ts'
 import type { CapabilityClass, CapabilitySetConfig } from './policy.ts'
-import { SHARED_POLICY, type PolicyEdit, type InheritedChoices } from './policy-defaults.ts'
+import { SHARED_POLICY, defaultTier, type PolicyEdit, type InheritedChoices } from './policy-defaults.ts'
+import { serverNameOf } from './registry.ts'
 
 /** Independent mode policy. Rules are a frozen legacy migration snapshot. */
 export interface ModePolicy {
@@ -15,6 +16,8 @@ export interface ModePolicy {
   choices: PolicyOverrides
   /** Explicit inheritance bypasses frozen legacy rules for these entries. */
   inherit?: InheritedChoices
+  /** Independent snapshot retained when removing the experimental shared defaults. */
+  fallback?: PolicyOverrides
 }
 
 export interface TierState {
@@ -81,7 +84,7 @@ function parseSearch(value: unknown): SearchState {
 
 function parseMenuState(source: string): MenuState {
   const record = object(JSON.parse(source) as unknown, 'menu state')
-  if (![1, 2, 3, 4, 5].includes(record['version'] as number)) throw new Error('unsupported menu state version')
+  if (![1, 2, 3, 4, 5, 6].includes(record['version'] as number)) throw new Error('unsupported menu state version')
   const modes = Number(record['version']) >= 4 ? Object.fromEntries(Object.entries(object(record['modes'] ?? {}, 'modes')).map(([id, raw]) => {
     const row = object(raw, 'mode policy')
     for (const kind of ['tools', 'skills']) {
@@ -94,7 +97,9 @@ function parseMenuState(source: string): MenuState {
     if (inherit) for (const kind of ['tools', 'skills']) {
       if (!Array.isArray(inherit[kind]) || inherit[kind].some((id: unknown) => typeof id !== 'string' || !id.trim())) throw new Error('Invalid inherited choices')
     }
-    return [id, { tools: row['tools'], skills: row['skills'], choices: validateOverrides(row['choices']), inherit } as ModePolicy]
+    return [id, { tools: row['tools'], skills: row['skills'], choices: validateOverrides(row['choices']), inherit,
+      fallback: row['fallback'] === undefined ? undefined : validateOverrides(row['fallback']),
+    } as ModePolicy]
   })) : undefined
   return {
     modes,
@@ -168,7 +173,7 @@ async function withStateLock<T>(file: string, action: () => Promise<T>): Promise
 
 async function replaceState(file: string, state: MenuState): Promise<void> {
   const content = JSON.stringify({
-    version: state.defaults ? 5 : state.modes ? 4 : 3,
+    version: state.defaults ? 5 : state.modes ? 6 : 3,
     ...(state.defaults ? { defaults: state.defaults } : {}),
     ...(state.modes ? { modes: state.modes } : {}),
     overrides: state.overrides ?? {},
@@ -215,31 +220,54 @@ export async function writeModeChoices(file: string, preset: string, changes: { 
 /** Apply one management transaction in memory; caller publishes only after persistence. */
 export function editPolicies(state: MenuState, batches: { preset: string; changes: PolicyEdit[] }[]): MenuState {
   const modes = { ...state.modes }
-  const defaults = validateOverrides(state.defaults ?? emptyOverrides())
   for (const { preset, changes } of batches) {
-    if (preset === SHARED_POLICY) {
-      for (const { kind, id, tier } of changes) {
-        if (tier === null) delete defaults[kind][id]
-        else Object.defineProperty(defaults[kind], id, { value: tier, enumerable: true, configurable: true, writable: true })
-      }
-      continue
-    }
+    if (!preset.trim() || preset === SHARED_POLICY) throw new Error('Select an individual mode')
     const prior = Object.hasOwn(modes, preset) ? modes[preset]! : { choices: emptyOverrides() }
-    const mode: ModePolicy = { ...prior, choices: validateOverrides(prior.choices), inherit: { tools: [...(prior.inherit?.tools ?? [])], skills: [...(prior.inherit?.skills ?? [])] } }
+    const mode: ModePolicy = { ...prior, choices: validateOverrides(prior.choices) }
     for (const { kind, id, tier } of changes) {
-      if (kind === 'servers') throw new Error('Mode server edits are unsupported')
-      mode.inherit![kind] = mode.inherit![kind].filter(name => name !== id)
-      if (tier === null) {
-        delete mode.choices[kind][id]
-        mode.inherit![kind].push(id)
-      } else Object.defineProperty(mode.choices[kind], id, { value: tier, enumerable: true, configurable: true, writable: true })
+      if (kind === 'servers' || tier === null) throw new Error('An explicit tool or skill tier is required')
+      Object.defineProperty(mode.choices[kind], id, { value: tier, enumerable: true, configurable: true, writable: true })
     }
     Object.defineProperty(modes, preset, { value: mode, enumerable: true, configurable: true, writable: true })
   }
-  return { ...state, modes, defaults }
+  return { ...state, modes }
 }
 
-/** All selected modes and shared defaults commit with one atomic rename. */
+/** Freeze v5 defaults into existing modes only. Future modes have no fallback. */
+export function freezeSharedDefaults(state: MenuState, modeIds: readonly string[]): MenuState {
+  if (!state.defaults) return state
+  const modes = { ...state.modes }
+  for (const id of new Set([...Object.keys(modes), ...modeIds])) {
+    if (id === SHARED_POLICY) continue
+    const old = Object.hasOwn(modes, id) ? modes[id]! : { choices: emptyOverrides() }
+    const { inherit, ...rest } = old
+    const choices = validateOverrides(old.choices)
+    const fallback = validateOverrides(state.defaults)
+    for (const kind of ['tools', 'skills'] as const) for (const name of inherit?.[kind] ?? []) {
+      if (!Object.hasOwn(choices[kind], name)) Object.defineProperty(choices[kind], name, {
+        value: defaultTier(fallback, kind === 'tools' ? 'tool' : 'skill', name, serverNameOf(name)) ?? 'resident', enumerable: true, configurable: true, writable: true,
+      })
+    }
+    Object.defineProperty(modes, id, { value: { ...rest, choices, fallback }, enumerable: true, configurable: true, writable: true })
+  }
+  delete modes[SHARED_POLICY]
+  return { ...state, modes, defaults: undefined }
+}
+
+export async function migrateSharedDefaults(file: string, modeIds: readonly string[]): Promise<MenuState> {
+  return withStateLock(file, async () => {
+    const state = await readMenuState(file)
+    if (!state.defaults) return state
+    const backup = `${file}.before-sync-only.json`
+    try { await writeFile(backup, await readFile(file), { flag: 'wx', mode: 0o600 }) }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error }
+    const next = freezeSharedDefaults(state, modeIds)
+    await replaceState(file, next)
+    return next
+  })
+}
+
+/** All selected modes commit with one atomic rename. */
 export async function writePolicyBatch(file: string, batches: { preset: string; changes: PolicyEdit[] }[]): Promise<MenuState> {
   return withStateLock(file, async () => {
     const next = editPolicies(await readMenuState(file), batches)

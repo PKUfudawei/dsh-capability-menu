@@ -43,7 +43,7 @@
 #   that file. Registered MCP servers land in `patchFile`, and skill directories
 #   live under `skillsDir`.
 #
-# New modes inherit shared defaults, falling back to Resident. Configure tiers in the menu.
+# New modes start with Resident capabilities. Configure tiers in the menu.
 # The web surface disables the host skill filesystem provider by default, but
 # this plugin's global Skill registration writes to its standard ~/.dsh/skills
 # root. Re-enable the native provider so registered skills are indexed and
