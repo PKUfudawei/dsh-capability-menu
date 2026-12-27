@@ -5,6 +5,8 @@ export const CAPABILITY_RPC_METHODS = [
   ['switchSelfToNpm', ['version'], []],
   ['classifyAll', [], ['preset']],
   ['setPolicyChoices', ['preset', 'changes'], []],
+  ['previewSkillSync', ['source', 'targets'], []],
+  ['syncSkills', ['source', 'targets', 'revision'], []],
   ['getDiagnostics', [], []],
   ['refresh', [], []],
   ['getDetail', ['id'], ['preset']],

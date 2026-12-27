@@ -5,7 +5,10 @@ const CAPABILITY_STYLE_ID = 'capability-menu-section-css'
 const CAPABILITY_MENU_CSS = `
 .mc-preset-picker{box-sizing:border-box;height:30px;min-width:0;max-width:min(280px,100%);font:inherit;font-size:13px;font-weight:400;color:color-mix(in srgb,var(--dsw-alias-label-primary) 75%,var(--dsw-alias-label-secondary));background:transparent;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:4px 10px;text-overflow:ellipsis}
 .mc-section{display:flex;flex-direction:column;gap:12px;color:var(--dsw-alias-label-primary)}
-.mc-policy-control{display:inline-flex;align-items:center;min-width:0;flex-shrink:0}
+.mc-policy-control{display:inline-flex;align-items:center;gap:6px;min-width:0;flex-shrink:0;flex-wrap:wrap}
+.mc-sync-dialog{box-sizing:border-box;width:min(640px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:24px;background:var(--dsw-alias-background-primary,#fff);color:var(--dsw-alias-label-primary);font:inherit}
+.mc-sync-dialog::backdrop{background:rgb(0 0 0 / 35%)}
+.mc-sync-dialog fieldset{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:12px}.mc-sync-dialog details{margin:12px 0}.mc-sync-dialog h2{font-size:18px}.mc-sync-dialog button{font:inherit;font-size:13px;cursor:pointer;padding:6px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:inherit}.mc-sync-dialog button:disabled{opacity:.5;cursor:default}.mc-sync-dialog button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}.mc-sync-dialog p{line-height:1.6}.mc-sync-dialog label{display:inline-flex;align-items:center;gap:4px}
 @media(max-width:640px){.mc-group-header{flex-wrap:wrap}.mc-group-header .mc-server-meta{flex-wrap:wrap;width:100%;padding-left:22px;box-sizing:border-box}}
 .mc-heading{margin:0;font-size:18px;font-weight:600}
 .mc-heading-row{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}

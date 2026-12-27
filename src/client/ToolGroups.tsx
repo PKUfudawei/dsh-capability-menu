@@ -153,6 +153,7 @@ export function ToolGroups({
                               </button>
                             )}
                             <PolicyChoiceControl
+                              id={tool.id} kind="tools" source={tool.policySource}
                               tier={tool.class as CapabilityTier}
                               disabled={busy || tool.mandatory}
                               onCycle={() => onCycle([tool.id], 'tool')}

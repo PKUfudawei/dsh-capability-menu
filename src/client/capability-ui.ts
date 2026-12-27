@@ -23,6 +23,8 @@ export interface CapabilitySectionInjected {
 export type CapabilitySectionProps = CapabilitySectionInjected
 
 export type CapabilityKey =
+  | 'sharedDefaults' | 'sharedDefaultsHelp' | 'sharedSource' | 'defaultSource' | 'legacySource' | 'modeSource' | 'restoreDefault' | 'restoreInheritance'
+  | 'syncSkills' | 'syncHelp' | 'syncTargets' | 'syncAll' | 'syncCounts' | 'syncSkipped' | 'syncConfirm' | 'syncPreview' | 'syncComplete' | 'syncSaveFirst'
   | 'editPreset'
   | 'modeLoadFailed'
   | 'skillBrowseFailed'

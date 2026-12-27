@@ -243,6 +243,7 @@ export function SkillList(props: {
                   </button>
                 )}
                 <PolicyChoiceControl
+                  id={skill.id} kind="skills" source={skill.policySource}
                   tier={skill.class as CapabilityTier}
                   disabled={busy || skill.mandatory}
                   onCycle={() => onCycle([skill.id], 'skill')}

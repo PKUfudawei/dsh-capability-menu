@@ -35,8 +35,8 @@ export interface CapabilitySnapshot {
 
 /** The Host `capabilityPolicy` remote face (generated contribution). */
 export interface CapabilityPolicyRemote
-  extends Omit<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics'>,
-    Partial<Pick<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics'>> {}
+  extends Omit<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics' | 'previewSkillSync' | 'syncSkills'>,
+    Partial<Pick<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics' | 'previewSkillSync' | 'syncSkills'>> {}
 
 /** Unwrap a RemoteResult-like, throwing a readable error on failure. */
 export function unwrap<T>(

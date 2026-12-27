@@ -65,7 +65,7 @@ export function useCapabilityCatalog(
       )
         return
       if (saveQueue.dirty) {
-        const pending = new Map(saveQueue.choices.map(choice => [choice.id, choice.tier!]))
+        const pending = new Map(saveQueue.choices.filter(choice => choice.tier !== null).map(choice => [choice.id, choice.tier!]))
         stateRef.current = {
           status: 'ready',
           snapshot: {

@@ -21,6 +21,8 @@ import type { McpInput, McpLocation, McpUpdateInput, SkillLocation, SkillUpdateS
 import { ADOPTABLE_SKILL_SOURCES, PROJECT_SKILL_SOURCES } from '../constants.ts'
 import { checkSelfUpdate, installSelfUpdate, switchSelfToNpm, type SelfUpdateStatus } from './self-update.ts'
 import { basename, dirname, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { SHARED_POLICY, type SkillSyncPreview } from '../policy-defaults.ts'
 
 // The `ctx.capabilityPolicy` augmentation lives in `@daweifu/capability-menu`
 // policy.ts; a type-only `import {}` does not reliably apply it across install
@@ -84,7 +86,7 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
   async classifyAll(preset?: string): Promise<CapabilityClassification[]> {
     await this.ctx.capabilityPolicy.ready?.()
     const rows = [...this.ctx.capabilityPolicy.classifyAll(preset)]
-    if (!preset) return rows
+    if (!preset || preset === SHARED_POLICY) return rows
     const presets = this.ctx.get('agentPresets') as Parameters<typeof withAgentPresetScope>[0] | undefined
     if (!presets) return rows
     return withAgentPresetScope(presets, preset, async scope => {
@@ -99,8 +101,33 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
 
   @Remote('setPolicyChoices')
   async setPolicyChoices(preset: string, changes: { kind: 'tools' | 'skills' | 'servers'; id: string; tier: import('../policy.ts').CapabilityClass | null }[]): Promise<void> {
-    if (!preset.trim() || changes.some(change => change.kind === 'servers' || change.tier === null)) throw new Error('An explicit mode and tool or skill tier are required')
+    if (!preset.trim() || changes.some(change => change.kind === 'servers')) throw new Error('A mode or shared defaults and a tool or skill are required')
     await this.ctx.capabilityPolicy.setOverrides(preset, changes)
+  }
+
+  @Remote('previewSkillSync')
+  async previewSkillSync(source: string, targets: string[]): Promise<SkillSyncPreview> {
+    if (!source.trim() || source === SHARED_POLICY || !Array.isArray(targets) || targets.length === 0 || targets.some(id => !id.trim() || id === source || id === SHARED_POLICY) || new Set(targets).size !== targets.length) throw new Error('Select distinct destination modes')
+    const skills = (await this.classifyAll(source)).filter(row => row.kind === 'skill').sort((a, b) => a.id.localeCompare(b.id))
+    const rows: SkillSyncPreview['targets'] = []
+    for (const preset of [...targets].sort()) {
+      const available = new Map((await this.classifyAll(preset)).filter(row => row.kind === 'skill').map(row => [row.id, row.class]))
+      const changes = skills.filter(row => available.has(row.id)).map(row => ({ id: row.id, before: available.get(row.id)!, after: row.class }))
+      const counts = { resident: 0, 'on-demand': 0, disabled: 0 }
+      for (const change of changes) counts[change.after]++
+      rows.push({ preset, changes, skipped: skills.filter(row => !available.has(row.id)).map(row => row.id), counts })
+    }
+    const data = { source, targets: rows }
+    return { ...data, revision: createHash('sha256').update(JSON.stringify(data)).digest('hex') }
+  }
+
+  @Remote('syncSkills')
+  async syncSkills(source: string, targets: string[], revision: string): Promise<void> {
+    const preview = await this.previewSkillSync(source, targets)
+    if (preview.revision !== revision) throw new Error('Settings changed; preview the sync again')
+    await this.ctx.capabilityPolicy.setModePolicies(preview.targets.map(row => ({ preset: row.preset, changes: row.changes.map(change => ({ kind: 'skills' as const, id: change.id, tier: change.after })) })), async () => {
+      if ((await this.previewSkillSync(source, targets)).revision !== revision) throw new Error('Settings changed; preview the sync again')
+    })
   }
 
   /** Explain filtered, overridden, broken, empty, and unbrowseable inventory states. */
@@ -124,7 +151,7 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
   @Remote('getDetail')
   async getDetail(id: string, preset?: string): Promise<CapabilityDetail | undefined> {
     const presets = this.ctx.get('agentPresets') as Parameters<typeof withAgentPresetScope>[0] | undefined
-    if (preset && presets) return withAgentPresetScope(presets, preset, scope => this.ctx.capability.getDetail(id, undefined, { scope }))
+    if (preset && preset !== SHARED_POLICY && presets) return withAgentPresetScope(presets, preset, scope => this.ctx.capability.getDetail(id, undefined, { scope }))
     return this.ctx.capability.getDetail(id)
   }
 

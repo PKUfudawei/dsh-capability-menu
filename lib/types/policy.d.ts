@@ -12,6 +12,7 @@ import z from '@deepseek-ai/schemastery';
 import type { PromptAssembly, PromptPresentation } from '@deepseek-ai/dsh-system-prompt';
 import { type PolicyContext, type PolicyOverrides } from './preset-policy.ts';
 import { type CapabilityKind } from './registry.ts';
+import { type PolicyEdit } from './policy-defaults.ts';
 import { type McpInput, type McpLocation, type McpUpdateInput, type SkillLocation, type SkillUpdateStatus } from './locations.ts';
 /** Resident / On-demand / Disabled projection policy configuration. */
 export interface Config {
@@ -110,6 +111,10 @@ export interface CapabilityPolicyService {
         id: string;
         tier: CapabilityClass | null;
     }[]): Promise<void>;
+    setModePolicies(batches: {
+        preset: string;
+        changes: PolicyEdit[];
+    }[], validate?: () => Promise<void>): Promise<void>;
     /** Legacy global config, isolated from independent mode policies. */
     getConfig(): Config;
     /** Update legacy global rules; mode edits use setOverrides instead. */

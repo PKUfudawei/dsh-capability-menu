@@ -8,6 +8,7 @@
  * plugin mounts via `ctx.remote.$mount(...)`.
  */
 import { z } from 'zod'
+import type { SkillSyncPreview } from '../policy-defaults.ts'
 import { CAPABILITY_RPC_METHODS, type CapabilityRpcMethod } from '../capability-rpc.ts'
 import type { RemoteResult, TypertRemoteContribution } from '@deepseek-ai/dsh-typert-protocol'
 import type { CapabilityDiagnostics } from '../registry.ts'
@@ -24,7 +25,7 @@ function strictCodec(typeSymbol: string, schema: { parse(value: unknown): unknow
 export interface PolicyChoice {
   kind: 'tools' | 'skills'
   id: string
-  tier: 'resident' | 'on-demand' | 'disabled'
+  tier: 'resident' | 'on-demand' | 'disabled' | null
 }
 export interface CapabilityRow {
   readonly policySource?: string
@@ -336,11 +337,21 @@ const searchMetadataUpdate$schema = z.object({
 const choiceSchema = z.object({
   kind: z.enum(['tools', 'skills']),
   id: z.string().min(1),
-  tier: z.enum(['resident', 'on-demand', 'disabled']),
+  tier: z.enum(['resident', 'on-demand', 'disabled']).nullable(),
+})
+const syncPreviewSchema = z.object({
+  source: z.string(), revision: z.string(),
+  targets: z.array(z.object({
+    preset: z.string(), skipped: z.array(z.string()),
+    counts: z.object({ resident: z.number(), 'on-demand': z.number(), disabled: z.number() }),
+    changes: z.array(z.object({ id: z.string(), before: z.enum(['resident', 'on-demand', 'disabled']), after: z.enum(['resident', 'on-demand', 'disabled']) })),
+  })),
 })
 
 /** Typed browser calls; optional compatibility methods are selected by the UI adapter. */
 export interface CapabilityPolicyMethods {
+  previewSkillSync: (source: string, targets: string[]) => Promise<RemoteResult<SkillSyncPreview>>
+  syncSkills: (source: string, targets: string[], revision: string) => Promise<RemoteResult<void>>
   checkSelfUpdate: () => Promise<RemoteResult<SelfUpdateStatus>>
   installSelfUpdate: (version: string) => Promise<RemoteResult<void>>
   switchSelfToNpm: (version: string) => Promise<RemoteResult<void>>
@@ -412,6 +423,8 @@ function remoteDescriptor(
 export const TYPERT_REMOTE: TypertRemoteContribution = {
   package: '@daweifu/capability-menu',
   descriptors: [
+    remoteDescriptor('previewSkillSync', { source: strictCodec('source', z.string()), targets: strictCodec('targets', z.array(z.string())) }, strictCodec('SkillSyncPreview', syncPreviewSchema)),
+    remoteDescriptor('syncSkills', { source: strictCodec('source', z.string()), targets: strictCodec('targets', z.array(z.string())), revision: strictCodec('revision', z.string()) }, strictCodec('void', z.void())),
     remoteDescriptor(
       'setPolicyChoices',
       {

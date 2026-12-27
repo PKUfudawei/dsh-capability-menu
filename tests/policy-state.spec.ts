@@ -3,8 +3,28 @@ import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { migrateLegacySearchState, readMenuState, initializeModePolicies, writeModeChoices, writeSearchState, writeTierState } from '../src/policy-state.ts'
+import { writePolicyBatch } from '../src/policy-state.ts'
+import { SHARED_POLICY } from '../src/policy-defaults.ts'
 
 describe('unified menu state', () => {
+  it('commits shared defaults and multiple independent modes without losing concurrent search writes', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-menu-batch-'))
+    const file = join(dir, 'state.json')
+    await initializeModePolicies(file, {})
+    await Promise.all([
+      writePolicyBatch(file, [{ preset: SHARED_POLICY, changes: [{ kind: 'skills', id: 'A', tier: 'disabled' }] }, ...['one', 'two'].map(preset => ({ preset, changes: [{ kind: 'skills' as const, id: 'A', tier: 'resident' as const }] }))]),
+      writeSearchState(file, { description: { key: 'skill:A', value: 'A summary' } }),
+    ])
+    await writePolicyBatch(file, [{ preset: 'one', changes: [{ kind: 'skills', id: 'A', tier: null }] }])
+    const state = await readMenuState(file)
+    expect(state.defaults?.skills.A).toBe('disabled')
+    expect(state.modes?.one.inherit?.skills).toEqual(['A'])
+    expect(state.modes?.two.choices.skills.A).toBe('resident')
+    expect(state.search.descriptions.get('skill:A')).toBe('A summary')
+    const before = await readFile(file, 'utf8')
+    await expect(writePolicyBatch(file, [{ preset: 'two', changes: [{ kind: 'skills', id: 'A', tier: 'disabled' }] }, { preset: 'bad', changes: [{ kind: 'servers', id: 'server', tier: 'disabled' }] }])).rejects.toThrow()
+    expect(await readFile(file, 'utf8')).toBe(before)
+  })
   it('merges concurrent mode choices without clobbering other modes or search', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-menu-modes-'))
     const file = join(dir, 'state.json')
