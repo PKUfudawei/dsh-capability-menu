@@ -84,9 +84,10 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
   /** Classify every capability currently indexed by `ctx.capability`. */
   @Remote('classifyAll')
   async classifyAll(preset?: string): Promise<CapabilityClassification[]> {
+    if (preset === SHARED_POLICY) throw new Error('Select an individual mode')
     await this.ctx.capabilityPolicy.ready?.()
     const rows = [...this.ctx.capabilityPolicy.classifyAll(preset)]
-    if (!preset || preset === SHARED_POLICY) return rows
+    if (!preset) return rows
     const presets = this.ctx.get('agentPresets') as Parameters<typeof withAgentPresetScope>[0] | undefined
     if (!presets) return rows
     return withAgentPresetScope(presets, preset, async scope => {
@@ -101,7 +102,7 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
 
   @Remote('setPolicyChoices')
   async setPolicyChoices(preset: string, changes: { kind: 'tools' | 'skills' | 'servers'; id: string; tier: import('../policy.ts').CapabilityClass | null }[]): Promise<void> {
-    if (!preset.trim() || changes.some(change => change.kind === 'servers')) throw new Error('A mode or shared defaults and a tool or skill are required')
+    if (!preset.trim() || preset === SHARED_POLICY || changes.some(change => change.kind === 'servers' || change.tier === null)) throw new Error('An individual mode and an explicit tool or skill tier are required')
     await this.ctx.capabilityPolicy.setOverrides(preset, changes)
   }
 

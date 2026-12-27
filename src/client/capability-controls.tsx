@@ -2,7 +2,6 @@ import * as ClientUiPrimitives from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ReactElement } from 'react'
 import { createContext, useContext } from 'react'
 import type { CapabilityKey, CapabilitySectionInjected } from './capability-ui.ts'
-import { SHARED_POLICY } from '../policy-defaults.ts'
 
 export const CAPABILITY_TIERS = ['resident', 'on-demand', 'disabled'] as const
 
@@ -78,7 +77,6 @@ interface CapabilityModeView {
   modeName(id: string): string
   revision: number
   t: CapabilitySectionInjected['t']
-  inherit?(id: string, kind: 'tools' | 'skills'): void
 }
 
 export const CapabilityModeContext = createContext<CapabilityModeView | null>(null)
@@ -87,16 +85,10 @@ export function PolicyChoiceControl({
   disabled,
   tier,
   onCycle,
-  id,
-  kind,
-  source,
 }: {
   disabled?: boolean
   tier: CapabilityTier
   onCycle?(): void
-  id?: string
-  kind?: 'tools' | 'skills'
-  source?: string
 }): ReactElement | null {
   const scope = useContext(CapabilityModeContext)
   if (!scope) return null
@@ -118,12 +110,6 @@ export function PolicyChoiceControl({
           <span className={`mc-dot mc-dot--${tier}`} aria-hidden="true" />
           {scope.t(TIER_LABEL_KEYS[tier])}
         </button>
-        {source && <span className="mc-source">{scope.t(source === 'shared' ? 'sharedSource' : source === 'default' ? 'defaultSource' : source === 'legacy' ? 'legacySource' : 'modeSource')}</span>}
-        {id && kind && scope.inherit && !disabled && source !== 'default' && (scope.preset === SHARED_POLICY || source !== 'shared') && (
-          <button type="button" className="mc-catalog-btn" onClick={() => scope.inherit!(id, kind)}>
-            {scope.t(scope.preset === SHARED_POLICY ? 'restoreDefault' : 'restoreInheritance')}
-          </button>
-        )}
       </span>
     )
   }
