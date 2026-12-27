@@ -4,6 +4,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { CapabilitySection } from '../src/client/CapabilitySection.tsx'
 import { ModeNames } from '../src/client/mode-names.ts'
 import type { CapabilitySectionProps } from '../src/client/capability-ui.ts'
+import { SHARED_POLICY } from '../src/policy-defaults.ts'
 
 vi.hoisted(() => { vi.stubGlobal('__CAPABILITY_MENU_VERSION__', 'test') })
 vi.mock('../src/client/CapabilityCatalog.tsx', () => ({ CapabilityCatalog: () => null }))
@@ -34,6 +35,8 @@ it('edits without a session, pins across navigation and stops when the selected 
   })
   const editing = () => panel.root.findAll(node => typeof node.type === 'function' && !!node.props.preset)[0]?.props.preset
   expect(editing()).toBeUndefined()
+  await choose(SHARED_POLICY)
+  expect(editing()).toBe(SHARED_POLICY)
   await choose('b')
   expect(editing()).toBe('b')
   await act(async () => { active = 'a'; navigate() })

@@ -1,5 +1,6 @@
 import { type PolicyOverrides } from './preset-policy.ts';
 import type { CapabilityClass, CapabilitySetConfig } from './policy.ts';
+import { type PolicyEdit, type InheritedChoices } from './policy-defaults.ts';
 /** Independent mode policy. Rules are a frozen legacy migration snapshot. */
 export interface ModePolicy {
     /** Frozen legacy rules used when no explicit mode choice applies. */
@@ -7,6 +8,8 @@ export interface ModePolicy {
     skills?: CapabilitySetConfig;
     /** Live mode choices override the migration snapshot; the two need not match. */
     choices: PolicyOverrides;
+    /** Explicit inheritance bypasses frozen legacy rules for these entries. */
+    inherit?: InheritedChoices;
 }
 export interface TierState {
     readonly tool: Map<string, CapabilityClass>;
@@ -21,6 +24,7 @@ export interface MenuState {
     readonly search: SearchState;
     readonly overrides?: Record<string, PolicyOverrides>;
     readonly modes?: Record<string, ModePolicy>;
+    readonly defaults?: PolicyOverrides;
 }
 /** Missing files mean no UI choices; malformed files fail instead of losing edits. */
 export declare function readMenuState(file: string): Promise<MenuState>;
@@ -32,6 +36,16 @@ export declare function writeModeChoices(file: string, preset: string, changes: 
     id: string;
     tier: CapabilityClass;
 }[]): Promise<ModePolicy>;
+/** Apply one management transaction in memory; caller publishes only after persistence. */
+export declare function editPolicies(state: MenuState, batches: {
+    preset: string;
+    changes: PolicyEdit[];
+}[]): MenuState;
+/** All selected modes and shared defaults commit with one atomic rename. */
+export declare function writePolicyBatch(file: string, batches: {
+    preset: string;
+    changes: PolicyEdit[];
+}[]): Promise<MenuState>;
 /** Merge the old search file once, then move it aside as a backup. */
 export declare function migrateLegacySearchState(file: string, legacyFile: string): Promise<boolean>;
 /** Merge only this instance's tier moves with the latest file. */

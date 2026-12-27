@@ -70,7 +70,7 @@ dsh plugin --profile web remove @daweifu/capability-menu
 
 After installation, open **Settings** and select **Capability Menu** from the settings navigation to manage Tools and Skills.
 
-The **mode selector** beside the title follows the main conversation by default. Select a preset to edit its Tool and Skill tiers without switching conversations, even with no conversation open. Manual selection stays fixed until you select **Follow conversation** or reopen the panel. Each preset saves its tiers separately; new presets default to Resident.
+The **mode selector** beside the title follows the main conversation by default. Select a preset to edit its Tool and Skill tiers without switching conversations, even with no conversation open. Manual selection stays fixed until you select **Follow conversation** or reopen the panel. Each preset saves its tiers separately; new presets inherit shared defaults, falling back to Resident.
 
 The mode selector sits next to the **Capability Menu** title, with a short description below. **Add capability**, **Policy & catalog**, the version, and **Feedback** appear in that order beside the Tools / Skills tabs, using matching small text without button borders. When an update is available, **Update to v…** replaces the version in place and opens the update confirmation dialog. Preview limitations, name collisions, and missing descriptions are explained when the affected Skill is expanded; read failures offer an inline retry. Modes that fail to load show a short notice that expands to reveal the cause and a retry button.
 
@@ -113,6 +113,14 @@ Scope and exceptions:
 - **Tool scope**: MCP tools and cataloged DSH native tools support all three tiers. Native tools use the `built-in` group, so MCP servers cannot use that name.
 - **Fixed tools**: `meta_search` and `meta_invoke` remain Resident; Code Mode's `run_code` is outside this plugin's catalog and menu.
 - **MCP instructions**: When a server has tools and all are Disabled in the current mode, its shared instructions are hidden even if shared MCP resource tools remain enabled. Re-enabling any tool as Resident or On-demand restores the instructions. Resource-only servers and servers with no current tools retain their instructions; resource access remains governed by the shared resource tools' own tiers.
+
+### Shared defaults and skill sync
+
+Select **All modes · Shared defaults** to set common tool and skill tiers. Capabilities resolve **mode settings > shared defaults > built-in resident**, including in newly created modes. Each row shows its tier source. **Restore inheritance** removes the mode override; **Restore default** clears the shared setting.
+
+Upgrades preserve existing mode choices and legacy rules, with shared defaults initially empty. Legacy rules count as existing mode configuration and take precedence over shared defaults. Restoring inheritance for an entry bypasses those rules and follows future default changes. The state file upgrades to version 5, which older plugins cannot read; restore a pre-upgrade state backup before downgrading the plugin.
+
+In a specific mode, choose **Sync skills to other modes**, select all or individual destinations, and preview tier counts, changed entries and unavailable skills before confirming. Sync copies effective source tiers, including default resident, into independent destination settings. Destination-only skills stay unchanged. All destinations save in one transaction, and changes after preview require another preview. Tool synchronization is not included.
 
 ### Policy storage
 

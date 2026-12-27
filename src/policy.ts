@@ -42,11 +42,13 @@ import { serverNameOf, type CapabilityKind } from './registry.ts'
 import {
   initializeModePolicies,
   readMenuState,
-  writeModeChoices,
+  writePolicyBatch,
+  editPolicies,
   writeLegacyGlobalChoices,
   type ModePolicy,
   type TierState,
 } from './policy-state.ts'
+import { SHARED_POLICY, defaultTier, type PolicyEdit } from './policy-defaults.ts'
 import { installToolAdmission, getUnfilteredToolSchemas } from './tool-admission.ts'
 import { projectMcpInstructions } from './mcp-instructions.ts'
 import {
@@ -194,6 +196,7 @@ export interface CapabilityPolicyService {
     preset: string,
     changes: { kind: 'tools' | 'skills' | 'servers'; id: string; tier: CapabilityClass | null }[],
   ): Promise<void>
+  setModePolicies(batches: { preset: string; changes: PolicyEdit[] }[], validate?: () => Promise<void>): Promise<void>
   /** Legacy global config, isolated from independent mode policies. */
   getConfig(): Config
   /** Update legacy global rules; mode edits use setOverrides instead. */
@@ -303,6 +306,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   ).trim()
   let legacyOverrides: Record<string, PolicyOverrides> = {}
   let modePolicies: Record<string, ModePolicy> | undefined
+  let sharedDefaults = emptyOverrides()
   let legacyTiers: TierState = { tool: new Map(), skill: new Map() }
   if (stateFile.length > 0) {
     try {
@@ -310,6 +314,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       legacyTiers = saved.tiers
       legacyOverrides = saved.overrides ?? {}
       modePolicies = saved.modes
+      sharedDefaults = saved.defaults ?? emptyOverrides()
     } catch (error) {
       throw new Error(`cannot load capability tier state from ${stateFile}: ${String(error)}`)
     }
@@ -398,11 +403,15 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     context?: PolicyContext,
   ): { tier?: CapabilityClass; source: string } => {
     const preset = presetOf(ctx, context)
+    const shared = defaultTier(sharedDefaults, kind, name, serverNameOf(name))
+    if (preset === SHARED_POLICY) return { tier: shared ?? 'resident', source: shared ? 'shared' : 'default' }
     if (preset && modePolicies) {
       const row = Object.hasOwn(modePolicies!, preset) ? modePolicies![preset]!.choices : emptyOverrides()
       const exact = row[kind === 'tool' ? 'tools' : 'skills']
       if (Object.hasOwn(exact, name)) return { tier: exact[name], source: preset }
       const mode = Object.hasOwn(modePolicies!, preset) ? modePolicies![preset] : undefined
+      if (mode?.inherit?.[kind === 'tool' ? 'tools' : 'skills'].includes(name))
+        return { tier: shared ?? 'resident', source: shared ? 'shared' : 'default' }
       const target = { id: name, name, server: kind === 'tool' ? serverNameOf(name) : undefined, kind, ruleKind: kind }
       if (
         compileSet(mode?.[kind === 'tool' ? 'tools' : 'skills']).disabled.some(
@@ -412,7 +421,10 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         return { tier: 'disabled', source: preset }
       const server = serverNameOf(name)
       if (kind === 'tool' && Object.hasOwn(row.servers, server)) return { tier: row.servers[server], source: preset }
-      return { source: preset }
+      const compiled = compileSet(mode?.[kind === 'tool' ? 'tools' : 'skills'])
+      if (anyRuleMatches([...compiled.resident, ...compiled.onDemand, ...compiled.disabled], target))
+        return { tier: classify(compiled, target), source: 'legacy' }
+      return { tier: shared ?? 'resident', source: shared ? 'shared' : 'default' }
     }
     if (migrationError) throw migrationError
     // Before migration completes, preserve the exact legacy effective policy.
@@ -436,6 +448,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (kind === 'tool' && metaToolSet.has(name)) return 'resident'
     const target = { id: name, name, server: kind === 'tool' ? serverNameOf(name) : undefined, kind, ruleKind: kind }
     const preset = presetOf(ctx, context)
+    if (preset === SHARED_POLICY) return resolvePolicyChoice(name, kind, context).tier!
     if (preset && modePolicies) {
       const mode = Object.hasOwn(modePolicies!, preset) ? modePolicies![preset] : undefined
       return (
@@ -493,6 +506,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       return skillCompiled
     },
     getOverrides(preset) {
+      if (preset === SHARED_POLICY) return validateOverrides(sharedDefaults)
       if (preset && modePolicies)
         return validateOverrides(
           Object.hasOwn(modePolicies!, preset) ? modePolicies![preset]!.choices : emptyOverrides(),
@@ -512,8 +526,8 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       await migrationReady
       if (typeof preset !== 'string' || !Array.isArray(changes)) throw new Error('Invalid policy scope')
       for (const change of changes) {
-        if (preset && (change.tier === null || change.kind === 'servers'))
-          throw new Error('Mode policies require an explicit tool or skill tier')
+        if (preset && preset !== SHARED_POLICY && change.kind === 'servers')
+          throw new Error('Mode policies require a tool or skill')
         if (
           !['tools', 'skills', 'servers'].includes(change.kind) ||
           typeof change.id !== 'string' ||
@@ -523,30 +537,8 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
           throw new Error('Invalid policy change')
         if (change.kind === 'tools' && metaToolSet.has(change.id)) throw new Error('Meta tools must remain resident')
       }
+      if (preset) return service.setModePolicies([{ preset, changes }])
       const write = overrideWrite.then(async () => {
-        if (preset) {
-          const edits = changes as { kind: 'tools' | 'skills'; id: string; tier: CapabilityClass }[]
-          let next: ModePolicy
-          if (stateFile) next = await writeModeChoices(stateFile, preset, edits)
-          else {
-            const mode = Object.hasOwn(modePolicies!, preset) ? modePolicies![preset]! : { choices: emptyOverrides() }
-            next = { ...mode, choices: validateOverrides(mode.choices) }
-            for (const { kind, id, tier } of edits)
-              Object.defineProperty(next.choices[kind], id, {
-                value: tier,
-                enumerable: true,
-                configurable: true,
-                writable: true,
-              })
-          }
-          Object.defineProperty(modePolicies!, preset, {
-            value: next,
-            enumerable: true,
-            configurable: true,
-            writable: true,
-          })
-          return
-        }
         const next = service.getOverrides(preset)
         for (const change of changes) {
           if (change.tier === null) delete next[change.kind][change.id]
@@ -577,6 +569,24 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
           configurable: true,
           writable: true,
         })
+      })
+      overrideWrite = write.catch(() => undefined)
+      await write
+    },
+    async setModePolicies(batches, validate) {
+      await migrationReady
+      for (const { preset, changes } of batches) {
+        if (typeof preset !== 'string' || !preset.trim() || !Array.isArray(changes)) throw new Error('Invalid policy scope')
+        for (const change of changes) {
+          if (!['tools', 'skills', 'servers'].includes(change.kind) || (preset !== SHARED_POLICY && change.kind === 'servers') || typeof change.id !== 'string' || !change.id.trim() || (change.tier !== null && !['resident', 'on-demand', 'disabled'].includes(change.tier))) throw new Error('Invalid policy change')
+          if (change.kind === 'tools' && metaToolSet.has(change.id)) throw new Error('Meta tools must remain resident')
+        }
+      }
+      const write = overrideWrite.then(async () => {
+        await validate?.()
+        const next = stateFile ? await writePolicyBatch(stateFile, batches) : editPolicies({ modes: modePolicies, defaults: sharedDefaults, tiers: legacyTiers, search: { descriptions: new Map() } }, batches)
+        modePolicies = next.modes
+        sharedDefaults = next.defaults!
       })
       overrideWrite = write.catch(() => undefined)
       await write

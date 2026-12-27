@@ -14,6 +14,7 @@ import { serverNameOf } from '../src/registry.ts'
 import * as registry from '../src/registry.ts'
 import * as policy from '../src/policy.ts'
 import { readTierState } from '../src/policy-state.ts'
+import { SHARED_POLICY } from '../src/policy-defaults.ts'
 
 async function setup(config: policy.Config = {}, registryConfig: registry.Config = {}, modeIds: string[] = []): Promise<Context> {
   const ctx = new Context()
@@ -29,6 +30,47 @@ async function setup(config: policy.Config = {}, registryConfig: registry.Config
 }
 
 describe('preset policy isolation', () => {
+  it('inherits shared tool and skill defaults in existing and new modes, with explicit overrides and reset', async () => {
+    const ctx = await setup({}, {}, ['standard', 'minimal'])
+    try {
+      const p = ctx.capabilityPolicy
+      await p.setOverrides(SHARED_POLICY, [{ kind: 'skills', id: 'A', tier: 'on-demand' }, { kind: 'skills', id: 'B', tier: 'disabled' }, { kind: 'tools', id: 'bash', tier: 'disabled' }])
+      for (const mode of ['standard', 'minimal', 'new-custom']) {
+        expect(p.classifySkill('A', mode)).toBe('on-demand')
+        expect(p.isDisabledCapability('B', 'skill', mode)).toBe(true)
+        expect(p.isDisabledTool('bash', mode)).toBe(true)
+        expect(p.classifyTool('meta_search', mode)).toBe('resident')
+      }
+      await p.setOverrides('standard', [{ kind: 'skills', id: 'A', tier: 'resident' }])
+      expect(p.classifySkill('A', 'standard')).toBe('resident')
+      expect(p.classifySkill('A', 'minimal')).toBe('on-demand')
+      await p.setOverrides('standard', [{ kind: 'skills', id: 'A', tier: null }])
+      expect(p.classifySkill('A', 'standard')).toBe('on-demand')
+      await p.setOverrides(SHARED_POLICY, [{ kind: 'skills', id: 'A', tier: 'disabled' }])
+      expect(p.classifySkill('A', 'standard')).toBe('disabled')
+      await expect(p.setOverrides(SHARED_POLICY, [{ kind: 'tools', id: 'meta_invoke', tier: 'disabled' }])).rejects.toThrow()
+    } finally { await ctx.fiber.dispose() }
+  })
+
+  it('preserves frozen legacy rules but an explicit inherit survives restart and bypasses them', async () => {
+    const fs = await import('node:fs/promises')
+    const dir = await fs.mkdtemp(join(tmpdir(), 'shared-policy-'))
+    const stateFile = join(dir, 'state.json')
+    await fs.writeFile(stateFile, JSON.stringify({ version: 4, modes: { old: { skills: { disabled: ['legacy-*'] }, choices: { tools: {}, skills: {}, servers: {} } } } }))
+    let ctx = await setup({ stateFile })
+    try {
+      await ctx.capabilityPolicy.setOverrides(SHARED_POLICY, [{ kind: 'skills', id: 'legacy-A', tier: 'on-demand' }])
+      expect(ctx.capabilityPolicy.classifySkill('legacy-A', 'old')).toBe('disabled')
+      await ctx.capabilityPolicy.setOverrides('old', [{ kind: 'skills', id: 'legacy-A', tier: null }])
+      expect(ctx.capabilityPolicy.classifySkill('legacy-A', 'old')).toBe('on-demand')
+      expect(ctx.capabilityPolicy.classifySkill('legacy-B', 'old')).toBe('disabled')
+      await ctx.fiber.dispose()
+      ctx = await setup({ stateFile })
+      expect(ctx.capabilityPolicy.classifySkill('legacy-A', 'old')).toBe('on-demand')
+      expect(ctx.capabilityPolicy.classifySkill('legacy-B', 'old')).toBe('disabled')
+      expect(JSON.parse(await fs.readFile(stateFile, 'utf8')).version).toBe(5)
+    } finally { await ctx.fiber.dispose(); await fs.rm(dir, { recursive: true, force: true }) }
+  })
   it('mounts before a host roster waiting on loader startup, then migrates before writes', async () => {
     const ctx = new Context()
     await mountHostServices(ctx)
@@ -53,7 +95,7 @@ describe('preset policy isolation', () => {
     expect(p.classifySkill('slides', 'new-mode')).toBe('resident')
     await ctx.fiber.dispose()
   })
-  it('keeps mode choices independent and rejects inheritance and server defaults', async () => {
+  it('keeps mode choices independent, restores inheritance and rejects mode server defaults', async () => {
     const ctx = await setup({ tools: { disabled: ['mcp__secret__*'] } })
     const p = ctx.capabilityPolicy
     await p.setOverrides('', [{ kind: 'skills', id: 'slides', tier: 'on-demand' }])
@@ -69,7 +111,8 @@ describe('preset policy isolation', () => {
     expect(p.classifyTool('mcp__github__future_tool', 'coding')).toBe('resident')
     await p.updateConfig({ skills: { disabled: ['*'] } })
     expect(p.classifySkill('slides', 'writing')).toBe('resident')
-    await expect(p.setOverrides('coding', [{ kind: 'skills', id: 'slides', tier: null }])).rejects.toThrow()
+    await p.setOverrides('coding', [{ kind: 'skills', id: 'slides', tier: null }])
+    expect(p.classifySkill('slides', 'coding')).toBe('resident')
     await expect(p.setOverrides('coding', [{ kind: 'servers', id: 'github', tier: 'disabled' }])).rejects.toThrow()
     await p.setOverrides('coding', [{ kind: 'tools', id: 'mcp__secret__read', tier: 'resident' }])
     expect(p.classifyTool('mcp__secret__read', 'coding')).toBe('resident')
@@ -105,7 +148,7 @@ describe('preset policy isolation', () => {
       expect(restarted.capabilityPolicy.classifySkill('legacy-skill', 'writing')).toBe('on-demand')
       expect(restarted.capabilityPolicy.classifySkill('slides', 'new-mode')).toBe('resident')
       const disk = JSON.parse(await fs.readFile(stateFile, 'utf8'))
-      expect(disk.version).toBe(4)
+      expect(disk.version).toBe(5)
       expect(disk.search.descriptions['skill:slides']).toBe('Slides')
       await restarted.fiber.dispose()
     } finally { await fs.rm(dir, { recursive: true, force: true }) }
