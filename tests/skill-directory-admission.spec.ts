@@ -14,6 +14,7 @@ import * as registry from '../src/registry.ts'
 import * as policy from '../src/policy.ts'
 import * as invoke from '../src/invoke.ts'
 import * as search from '../src/search.ts'
+import { SHARED_POLICY } from '../src/policy-defaults.ts'
 
 const contexts: Context[] = []
 afterEach(async () => { for (const ctx of contexts.splice(0)) await ctx.fiber.dispose() })
@@ -49,6 +50,24 @@ function value(result: Awaited<ReturnType<typeof call>>): any {
   expect(result.isError).not.toBe(true)
   return JSON.parse(result.content.map(block => block.type === 'text' ? block.text : '').join(''))
 }
+
+it('applies shared defaults to real discovery and invocation in a newly created mode', async () => {
+  const ctx = await setup()
+  directory(ctx)
+  await ctx.plugin(registry, { stateFile: '' })
+  await ctx.plugin(search)
+  await ctx.plugin(invoke)
+  await ctx.plugin(policy, { stateFile: '' })
+  await ctx.capabilityPolicy.setOverrides(SHARED_POLICY, [{ kind: 'skills', id: 'a-lazy', tier: 'on-demand' }, { kind: 'skills', id: 'c-disabled', tier: 'disabled' }])
+  await ctx.capability.refresh()
+  const viewer = agent('new-session', 'new-custom-mode')
+  expect(value(await call(ctx, viewer)).total).toBe(2)
+  const found = await call(ctx, viewer, 'meta_search', { query: 'a-lazy' })
+  expect(found.isError).not.toBe(true)
+  expect(JSON.stringify(found.content)).toContain('a-lazy')
+  expect((await call(ctx, viewer, 'meta_invoke', { id: 'a-lazy', kind: 'skill' })).isError).not.toBe(true)
+  expect((await call(ctx, viewer, 'meta_invoke', { id: 'c-disabled', kind: 'skill' })).isError).toBe(true)
+})
 
 it('filters before pagination, updates policy, and preserves meta discovery/loading and direct skill semantics', async () => {
   const ctx = await setup()
