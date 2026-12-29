@@ -211,6 +211,13 @@ body[data-ds-dark-theme] .mc-count--disabled{color:#b8abad}
 .mc-frontmatter th{width:130px;font-weight:500;color:var(--dsw-alias-label-secondary)}
 .mc-frontmatter td{color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;white-space:pre-wrap}
 .mc-preview-hint{padding:16px;text-align:center;font-size:13px;color:var(--dsw-alias-label-tertiary)}
+/* 策略导出/导入：单列表单，文本框用等宽字体展示 JSON 快照。 */
+.mc-policy-dialog fieldset{flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+.mc-policy-field{display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;font-size:13px;color:var(--dsw-alias-label-primary)}
+.mc-policy-text{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:7px 9px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:inherit;font-family:var(--dsw-font-markdown-code-block-font-family);font-size:12px;line-height:18px}
+.mc-policy-preview{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:20px}
+.mc-policy-preview p{margin:0}
+.mc-policy-preview ul{margin:0;padding-left:18px;max-height:180px;overflow:auto;font-size:12px;line-height:18px}
 `
 if (typeof document !== 'undefined' && document.querySelector(`style[data-css-id="${CAPABILITY_STYLE_ID}"]`) === null) {
   const tag = document.createElement('style')

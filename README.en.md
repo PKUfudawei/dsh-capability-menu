@@ -130,6 +130,14 @@ The policy dialog lists the current mode's effective tool and skill tiers for in
 - The default is `${DSH_HOME:-~/.dsh}/capability-menu-policy.json`, shared across profiles. Set the same custom `stateFile` on policy and registry entries to isolate a profile.
 - Use the menu for routine changes. Deleting the state file discards every mode's policy and search descriptions.
 
+### Exporting and importing a policy
+
+The current-mode area of **Policy & catalog** offers **Export policy** and **Import policy** to back up, migrate or share one mode's tool and skill tiers.
+
+- **Export:** produces a versioned, readable JSON snapshot with `schema` (`dsh-capability-menu/policy`), `version` (currently 1), the plugin version `pluginVersion`, the mode identifier `mode`, and the tiers explicitly set for that mode under `choices.tools` / `choices.skills`. Always-resident tools, other modes, search descriptions, skill source paths and credentials are never exported.
+- **Import:** paste text or choose a `.json` file, then select **Validate** to preview the changes; nothing is written until you confirm. Import accepts only the current schema version and a snapshot for the current mode, and rejects unknown fields, unknown tiers, fixed resident tools and malformed input; a failed validation changes no state. A valid snapshot is applied to the current mode through the same save queue as menu tier changes; if tier edits are still failing to save, resolve them before importing. An empty snapshot has nothing to import.
+- A snapshot covers only the current mode's explicit tiers; it is not a full backup of the plugin. Importing neither creates modes nor changes other modes.
+
 ### On-demand search catalog
 
 `meta_search` is the Agent's only search entry for On-demand Tools and Skills. **Policy & catalog → On-demand search catalog** shows summaries from the same in-memory index without generating a separate YAML file. Agent results are also filtered to capabilities available in the current session.

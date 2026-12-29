@@ -179,6 +179,7 @@ function CapabilityCatalogPanel(
           presetPicker={props.presetPicker}
           remote={remote}
           snapshot={state.snapshot}
+          saves={props.policySaves}
           diagnostics={diagnostics}
           openServers={openServers}
           busy={refreshing}

@@ -9,6 +9,7 @@
  */
 import { z } from 'zod'
 import type { SkillSyncPreview } from '../policy-defaults.ts'
+import type { PolicyChoiceMaps } from '../policy-snapshot.ts'
 import { CAPABILITY_RPC_METHODS, type CapabilityRpcMethod } from '../capability-rpc.ts'
 import type { RemoteResult, TypertRemoteContribution } from '@deepseek-ai/dsh-typert-protocol'
 import type { CapabilityDiagnostics } from '../registry.ts'
@@ -339,6 +340,11 @@ const choiceSchema = z.object({
   id: z.string().min(1),
   tier: z.enum(['resident', 'on-demand', 'disabled']),
 })
+const tierSchema = z.enum(['resident', 'on-demand', 'disabled'])
+const policyChoiceMapsSchema = z.object({
+  tools: z.record(z.string(), tierSchema),
+  skills: z.record(z.string(), tierSchema),
+})
 const syncPreviewSchema = z.object({
   source: z.string(), revision: z.string(),
   targets: z.array(z.object({
@@ -356,6 +362,7 @@ export interface CapabilityPolicyMethods {
   installSelfUpdate: (version: string) => Promise<RemoteResult<void>>
   switchSelfToNpm: (version: string) => Promise<RemoteResult<void>>
   setPolicyChoices: (preset: string, changes: PolicyChoice[]) => Promise<RemoteResult<void>>
+  getPolicyChoices: (preset: string) => Promise<RemoteResult<PolicyChoiceMaps>>
   classifyAll: (preset?: string) => Promise<RemoteResult<CapabilityRow[]>>
   getDiagnostics: () => Promise<RemoteResult<CapabilityDiagnostics>>
   refresh: () => Promise<RemoteResult<void>>
@@ -432,6 +439,13 @@ export const TYPERT_REMOTE: TypertRemoteContribution = {
         changes: strictCodec('changes', z.array(choiceSchema)),
       },
       strictCodec('setPolicyChoices', z.void()),
+    ),
+    remoteDescriptor(
+      'getPolicyChoices',
+      {
+        preset: strictCodec('preset', z.string()),
+      },
+      strictCodec('getPolicyChoices', policyChoiceMapsSchema),
     ),
     remoteDescriptor('checkSelfUpdate', {}, strictCodec('SelfUpdateStatus', selfUpdateStatus$schema)),
     remoteDescriptor(

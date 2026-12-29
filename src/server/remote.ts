@@ -23,6 +23,7 @@ import { checkSelfUpdate, installSelfUpdate, switchSelfToNpm, type SelfUpdateSta
 import { basename, dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { SHARED_POLICY, type SkillSyncPreview } from '../policy-defaults.ts'
+import type { PolicyChoiceMaps } from '../policy-snapshot.ts'
 
 // The `ctx.capabilityPolicy` augmentation lives in `@daweifu/capability-menu`
 // policy.ts; a type-only `import {}` does not reliably apply it across install
@@ -104,6 +105,22 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
   async setPolicyChoices(preset: string, changes: { kind: 'tools' | 'skills' | 'servers'; id: string; tier: import('../policy.ts').CapabilityClass | null }[]): Promise<void> {
     if (!preset.trim() || preset === SHARED_POLICY || changes.some(change => change.kind === 'servers' || change.tier === null)) throw new Error('An individual mode and an explicit tool or skill tier are required')
     await this.ctx.capabilityPolicy.setOverrides(preset, changes)
+  }
+
+  /**
+   * Explicit tool and skill tiers stored for one individual mode, for the
+   * policy export. Server overrides, credentials, paths and diagnostics are
+   * deliberately left out of this read-only view.
+   */
+  @Remote('getPolicyChoices')
+  async getPolicyChoices(preset: string): Promise<PolicyChoiceMaps> {
+    if (!preset.trim() || preset === SHARED_POLICY) throw new Error('An individual mode is required')
+    await this.ctx.capabilityPolicy.ready?.()
+    const { tools, skills } = this.ctx.capabilityPolicy.getOverrides(preset)
+    return {
+      tools: Object.fromEntries(Object.entries(tools)),
+      skills: Object.fromEntries(Object.entries(skills)),
+    }
   }
 
   @Remote('previewSkillSync')

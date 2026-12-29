@@ -13,6 +13,7 @@ import type { CapabilityDetail, SkillDirEntry, CapabilityService, CapabilityDiag
 import type { McpInput, McpLocation, McpUpdateInput, SkillLocation, SkillUpdateStatus } from '../locations.ts';
 import { type SelfUpdateStatus } from './self-update.ts';
 import { type SkillSyncPreview } from '../policy-defaults.ts';
+import type { PolicyChoiceMaps } from '../policy-snapshot.ts';
 declare module '@deepseek-ai/cordis' {
     interface Context {
         capabilityPolicy: CapabilityPolicyService;
@@ -56,6 +57,12 @@ export declare class CapabilityPolicyGateway extends TypertRemoteService {
         id: string;
         tier: import('../policy.ts').CapabilityClass | null;
     }[]): Promise<void>;
+    /**
+     * Explicit tool and skill tiers stored for one individual mode, for the
+     * policy export. Server overrides, credentials, paths and diagnostics are
+     * deliberately left out of this read-only view.
+     */
+    getPolicyChoices(preset: string): Promise<PolicyChoiceMaps>;
     previewSkillSync(source: string, targets: string[]): Promise<SkillSyncPreview>;
     syncSkills(source: string, targets: string[], revision: string): Promise<void>;
     /** Explain filtered, overridden, broken, empty, and unbrowseable inventory states. */
