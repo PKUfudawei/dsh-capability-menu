@@ -33,14 +33,14 @@ Run the relevant commands before opening a pull request. If a command fails for 
 | Responsibility | Modules |
 | --- | --- |
 | Host policy lifecycle and admission | `src/policy.ts`, `tool-admission.ts`, `mcp-instructions.ts`, `skill-catalog.ts` |
-| Rule precedence, migration, persistence | `policy-rules.ts`, `policy-migration.ts`, `policy-state.ts`, `legacy-tier-persistence.ts` |
+| Mode choices, validation, atomic persistence | `policy-types.ts`, `mode-policy.ts`, `policy-state.ts` |
 | MCP configuration and local skill entries | `mcp-locations.ts`, `skill-locations.ts`, `skill-files.ts`; `locations.ts` preserves the public facade |
 | GitHub skill import and updates | `github-skills.ts`, `github-skill-source.ts` |
 | RPC wire names and optional parameters | `capability-rpc.ts`, consumed by host and browser adapters |
 | Client requests, retries, catalog lifecycle | `src/client/catalog-client.ts`, `useCapabilityCatalog.ts` |
 | Settings shell, lists, dialogs | `CapabilitySection.tsx`, `CapabilityCatalog.tsx`, `ToolGroups.tsx`, `SkillList.tsx`, and the named dialog components |
 
-Use responsibility names for internal modules and components. Keep `legacy*` state distinct from current mode policies: a mode's frozen migration rules and live `choices` are separate layers, not synchronized copies. Preserve persisted field names, RPC method names, and package exports during structural refactors. Host APIs use `preset` for the mode identifier; do not rename that wire field just to match UI terminology.
+Use responsibility names for internal modules and components. Keep policy decisions in `mode-policy.ts`, persistence in `policy-state.ts`, and host integration in `policy.ts`. Support only the current documented SDK and state schema; do not add historical migration or compatibility branches. Reject unsupported persisted formats without overwriting them. Host APIs use `preset` for the mode identifier; keep that wire field consistent across host and browser.
 
 CI runs `scripts/check-build-artifacts.mjs` after building to catch both changed and untracked `lib/` output. After rebuilding locally, commit the generated files before expecting that check to pass.
 
@@ -48,7 +48,7 @@ CI runs `scripts/check-build-artifacts.mjs` after building to catch both changed
 
 - Keep the PR focused on one problem. Explain any work left for a follow-up.
 - For a bug fix, add or update a test that would have caught the bug when a practical automated test exists. Prefer tests of behavior over tests that repeat the implementation.
-- For a DSH integration change, state which host versions you tested and what still works on older supported versions. Do not claim full compatibility based only on a type check or a crash fix.
+- For a DSH integration change, test the documented current SDK through its runtime tool, skill, and RPC paths. Do not claim full compatibility based only on a type check or a crash fix.
 - Update both `README.md` and `README.en.md` when user-facing behavior, installation, or compatibility guidance changes. Update other documentation when it describes the affected behavior.
 - Commit the regenerated `lib/` output when source changes; this repository tracks build artifacts. Do not include local configuration or credentials. Maintainers handle package version changes, release tags, and publication; a routine PR needs no changeset or version bump.
 

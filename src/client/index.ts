@@ -17,7 +17,8 @@ import { PresetPolicySaves } from './preset-policy-saves.ts'
 import { ModeNames } from './mode-names.ts'
 import { unwrap } from './catalog-client.ts'
 import type { SessionSource } from './current-preset.ts'
-import { installSettingsNavIcon } from './settings-nav-icon.ts'
+import { createElement } from 'react'
+import { IconFlatListOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
 import { TYPERT_REMOTE } from './remote.ts'
 import { CapabilitySection, type CapabilitySectionInjected, type CapabilityKey } from './CapabilitySection.tsx'
 
@@ -560,7 +561,6 @@ export function apply(ctx: ClientContext): void {
     }
     return unwrap(await remote.list(), 'agentPresets.list').presets
   }, (ctx.locale.bind as (namespace: string) => (key: import('@deepseek-ai/dsh-agent-preset-registry/types').BuiltInPresetCopyKey) => string)('settings.agentPreset'))
-  installSettingsNavIcon(ctx, () => t('nav'))
   /**
    * The two signals that say "the host catalog may have moved, and this page did
    * not ask": a settings document edit, and a carrier reconnect.
@@ -624,6 +624,10 @@ export function apply(ctx: ClientContext): void {
     locale: NS,
     inject: injected,
   }, CapabilitySection))
+
+  ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+    name: 'settings.section.icon', id: 'capability',
+  }, () => createElement(IconFlatListOutlineMedium)))
 
   remoteMount.start()
 }

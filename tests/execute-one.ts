@@ -4,7 +4,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import type { ToolStep as ToolStepType } from '@deepseek-ai/dsh-tools'
 
-/** Exercise one tool through the host's 0.3.0-rc.1 batch executor. */
+/** Exercise one tool through the host's rc.2 batch executor. */
 export async function executeOne(ctx: Context, input: {
   callId: ToolCallId
   name: string
@@ -12,7 +12,7 @@ export async function executeOne(ctx: Context, input: {
   signal: AbortSignal
   agent?: Agent
   /**
-   * The model step that admits the call. Omittable: 0.3.0-rc.1 executes the
+   * The model step that admits the call. Omittable: the host executes the
    * root's current entry when no step is passed, which is exactly how
    * `meta_invoke` forwards an On-demand target the step never declared.
    */
@@ -30,7 +30,7 @@ export async function executeOne(ctx: Context, input: {
 }
 
 /**
- * Assemble through the 0.3.0-rc.1 host path used before each model step.
+ * Assemble through the rc.2 host path used before each model step.
  *
  * The host no longer resolves a disposable tool set for assembly. It captures a
  * `ToolStep` from the registry — the step's declarations are what

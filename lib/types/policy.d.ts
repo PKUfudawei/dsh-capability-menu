@@ -4,22 +4,17 @@
  *
  * @module @daweifu/capability-menu (policy plugin)
  */
-import { type CapabilityClass, type CapabilitySetConfig, type CompiledCapabilityRules } from './policy-rules.ts';
-export { classify, compileSet, compileGlob, parseRule, DEFAULT_META_TOOLS } from './policy-rules.ts';
-export type { CapabilityClass, CapabilitySetConfig, CompiledCapabilityRules, PolicyRule, MatchTarget, } from './policy-rules.ts';
+import { type CapabilityClass, type PolicyChoices, type PolicyBatch, type PolicyEdit } from './policy-types.ts';
+export { DEFAULT_META_TOOLS } from './policy-types.ts';
+export type { CapabilityClass } from './policy-types.ts';
 import type { Context } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
-import type { PromptAssembly, PromptPresentation } from '@deepseek-ai/dsh-system-prompt';
-import { type PolicyContext, type PolicyOverrides } from './preset-policy.ts';
-import { type CapabilityKind } from './registry.ts';
-import { type PolicyEdit } from './policy-defaults.ts';
+import type { PromptPresentation } from '@deepseek-ai/dsh-system-prompt';
+import { type PolicyContext } from './preset-policy.ts';
+import type { CapabilityKind } from './registry.ts';
 import { type McpInput, type McpLocation, type McpUpdateInput, type SkillLocation, type SkillUpdateStatus } from './locations.ts';
 /** Resident / On-demand / Disabled projection policy configuration. */
 export interface Config {
-    /** Tool classification: `tools.resident` / `tools.on-demand` / `tools.disabled`. */
-    tools?: CapabilitySetConfig;
-    /** Skill classification: `skills.resident` / `skills.on-demand` / `skills.disabled`. */
-    skills?: CapabilitySetConfig;
     /**
      * Tool names that are ALWAYS kept resident and can never be classified
      * On-demand or Disabled. Default `[meta_search, meta_invoke]`.
@@ -36,8 +31,6 @@ export interface Config {
     skillsDir?: string;
     /** UI tier moves; defaults beside `patchFile`, outside dsh's watched patch paths. */
     stateFile?: string;
-    /** Milliseconds to coalesce tier changes before persisting them. */
-    persistDebounceMs?: number;
 }
 /** Validate and default the policy configuration. */
 export declare const Config: z<Config>;
@@ -70,16 +63,14 @@ export interface CapabilityClassification {
     readonly class: CapabilityClass;
     /** Human-friendly display label for the classification. */
     readonly classLabel: string;
-    /** True when this capability is a mandatory meta tool (always Resident). */
     readonly policySource?: string;
+    /** True when this capability is a mandatory meta tool (always Resident). */
     readonly mandatory: boolean;
 }
 /**
  * The `ctx.capabilityPolicy` service surface.
  */
 export interface CapabilityPolicyService {
-    /** Wait for one-time migration before management reads or writes. */
-    ready(): Promise<void>;
     /** Classify a tool by its public name (`mcp__<server>__<raw>` or meta tool). */
     classifyTool(name: string, context?: PolicyContext): CapabilityClass;
     /** Classify a skill by its bare name. */
@@ -101,24 +92,10 @@ export interface CapabilityPolicyService {
     metaTools(): readonly string[];
     /** Resolve a capability's id to a class; pass `kind` to disambiguate a bare name. */
     classifyCapability(id: string, kind?: CapabilityKind, context?: PolicyContext): CapabilityClass;
-    /** Compiled legacy global rules; use classifyCapability for a mode's effective tier. */
-    toolRules(): CompiledCapabilityRules;
-    skillRules(): CompiledCapabilityRules;
-    /** Explicit choices for a mode, or legacy global choices for an empty preset. */
-    getOverrides(preset: string): PolicyOverrides;
-    setOverrides(preset: string, changes: {
-        kind: 'tools' | 'skills' | 'servers';
-        id: string;
-        tier: CapabilityClass | null;
-    }[]): Promise<void>;
-    setModePolicies(batches: {
-        preset: string;
-        changes: PolicyEdit[];
-    }[], validate?: () => Promise<void>): Promise<void>;
-    /** Legacy global config, isolated from independent mode policies. */
-    getConfig(): Config;
-    /** Update legacy global rules; mode edits use setOverrides instead. */
-    updateConfig(partial: Partial<Config>): Promise<void>;
+    /** Explicit choices for one mode. Unlisted capabilities are resident. */
+    getOverrides(preset: string): PolicyChoices;
+    setOverrides(preset: string, changes: PolicyEdit[]): Promise<void>;
+    setModePolicies(batches: PolicyBatch[], validate?: () => Promise<void>): Promise<void>;
     /**
      * Classify every capability currently indexed by `ctx.capability` (the
      * registry sibling). Returns an empty array when the registry is not mounted.
@@ -165,9 +142,7 @@ declare module '@deepseek-ai/cordis' {
  * DSH captures declarations through getAll(agent); the prompt waterfall
  * may carry sections without an explicit tool list.
  */
-export declare function projectAssemblyTools<T extends PromptPresentation & {
-    tools?: PromptAssembly['tools'];
-}>(assembly: T, service: CapabilityPolicyService): T;
+export declare function projectWebGuidance<T extends PromptPresentation>(assembly: T, service: CapabilityPolicyService): T;
 /** Build the policy plugin. */
 export declare const name = "capability-menu-policy";
 export declare const inject: string[];

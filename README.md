@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.4.0--rc.1-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.4.0-rc.1"/></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.4.0--rc.2-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.4.0-rc.2"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/v/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="npm version"/></a>
   <a href="https://github.com/PKUfudawei/dsh-capability-menu/actions"><img src="https://img.shields.io/github/actions/workflow/status/PKUfudawei/dsh-capability-menu/ci.yml?branch=master&label=CI&style=flat-square&labelColor=161b22&logo=github&logoColor=white" alt="CI"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/d18m/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="downloads"/></a>
@@ -37,7 +37,7 @@
 
 前置：[Node.js](https://nodejs.org/en/download) `^24.22.3 || >=26.13.1`，以及可在终端运行的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) `dsh` 命令。从源码安装还需要 pnpm。
 
-当前源码要求 DSH `^0.4.0-rc.1`，已在 `0.4.0-rc.1` SDK 上通过自动化测试。DSH 0.3 用户请保留 npm 已发布的 `@daweifu/capability-menu@0.4.0`。使用受支持的 DSH 0.2 版本时，请指定安装 `@daweifu/capability-menu@0.3.1`。以下命令适用于 Web 端。桌面端请通过应用内的插件市场安装。
+当前源码以 DSH `0.4.0-rc.2` 为基线，只维护当前 SDK 和独立模式策略，不保留旧宿主兼容或历史状态迁移。以下命令适用于 Web 端。桌面端请通过应用内的插件市场安装。
 
 ### 从 npm 安装（推荐）
 
@@ -120,8 +120,6 @@ dsh plugin --profile web remove @daweifu/capability-menu
 
 在具体模式旁点击「同步技能到其他模式」，选择全部或指定模式，先预览每个目标的三档数量、变化明细和不可用的跳过项，再确认。同步复制源模式当前有效的技能档位，包括默认常驻，覆盖目标对应技能的设置；目标独有的技能保持不变。所有目标一次保存，同步后互相独立。预览后配置变化会要求重新预览。当前仅同步技能，不同步工具。
 
-从曾支持统一默认的版本升级时，旧设置会一次性保存为已有模式的独立配置，新模式仍默认常驻。迁移前自动备份为 `stateFile.before-sync-only.json`；需要回退旧版时请恢复备份。
-
 ### 策略保存
 
 弹窗列出当前模式实际生效的工具和技能档位，供查看，不是另一份可编辑的 YAML 文件。
@@ -129,6 +127,8 @@ dsh plugin --profile web remove @daweifu/capability-menu
 - 菜单档位、检索描述和描述上限保存在 `stateFile` 中，不触发 DSH 配置重载。
 - `stateFile` 默认是 `${DSH_HOME:-~/.dsh}/capability-menu-policy.json`，各 Profile 共用；需要隔离时，在 policy 和 registry 两个 entry 中指定同一个 `stateFile`。
 - 日常调整请使用能力菜单。删除状态文件会丢失所有模式的策略及检索描述。
+- 当前状态格式为 **version 7**，只存储各模式的显式工具/技能档位和检索设置。旧版状态会被明确拒绝，不会自动迁移或覆盖；首次使用此源码版本时，请先停止 DSH，将旧文件移到备份位置，或为 policy 和 registry 同时指定新的 `stateFile`，再重新配置。已有的模式 JSON 导出文件仍可通过菜单导入。
+- 不再支持 patch 中的全局 `tools` / `skills` 规则、服务级档位、共享默认值、继承例外以及 `getConfig` / `updateConfig` 写入；档位统一在菜单按模式管理。
 
 ### 导出与导入策略
 

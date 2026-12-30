@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.4.0--rc.1-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.4.0-rc.1"/></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh"><img src="https://img.shields.io/badge/DeepSeek%20Harness-0.4.0--rc.2-4D6BFE.svg?style=flat-square&labelColor=161b22&logo=deepseek&logoColor=white" alt="DeepSeek Harness 0.4.0-rc.2"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/v/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="npm version"/></a>
   <a href="https://github.com/PKUfudawei/dsh-capability-menu/actions"><img src="https://img.shields.io/github/actions/workflow/status/PKUfudawei/dsh-capability-menu/ci.yml?branch=master&label=CI&style=flat-square&labelColor=161b22&logo=github&logoColor=white" alt="CI"/></a>
   <a href="https://www.npmjs.com/package/@daweifu/capability-menu"><img src="https://img.shields.io/npm/d18m/@daweifu/capability-menu.svg?style=flat-square&color=CB3837&labelColor=161b22&logo=npm&logoColor=white" alt="downloads"/></a>
@@ -37,7 +37,7 @@
 
 Prerequisites: [Node.js](https://nodejs.org/en/download) `^24.22.3 || >=26.13.1` and an installed [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) with the `dsh` command available in your terminal. Installing from source also requires pnpm.
 
-The current source requires DSH `^0.4.0-rc.1` and passes automated tests against the `0.4.0-rc.1` SDK. DSH 0.3 users should keep the published npm release `@daweifu/capability-menu@0.4.0`. For supported DSH 0.2 builds, install `@daweifu/capability-menu@0.3.1`. The commands below target Web. For Desktop, install through the in-app plugin marketplace.
+The current source targets DSH `0.4.0-rc.2`. Only the current SDK and independent mode policies are maintained; older host compatibility and historical state migration are not included. The commands below target Web. For Desktop, install through the in-app plugin marketplace.
 
 ### Install from npm (recommended)
 
@@ -120,8 +120,6 @@ Scope and exceptions:
 
 In a specific mode, choose **Sync skills to other modes**, select all or individual destinations, and preview tier counts, changed entries and unavailable skills before confirming. Sync copies effective source tiers, including default resident, into independent destination settings. Destination-only skills stay unchanged. All destinations save in one transaction, and changes after preview require another preview. Tool synchronization is not included.
 
-When upgrading from a build that supported shared defaults, existing defaults are frozen into independent configurations for existing modes. New modes remain Resident. Migration first backs up the state to `stateFile.before-sync-only.json`; restore the backup before downgrading.
-
 ### Policy storage
 
 The policy dialog lists the current mode's effective tool and skill tiers for inspection, not as a separate editable YAML file.
@@ -129,6 +127,8 @@ The policy dialog lists the current mode's effective tool and skill tiers for in
 - Menu choices and search metadata are saved in `stateFile` without reloading DSH configuration.
 - The default is `${DSH_HOME:-~/.dsh}/capability-menu-policy.json`, shared across profiles. Set the same custom `stateFile` on policy and registry entries to isolate a profile.
 - Use the menu for routine changes. Deleting the state file discards every mode's policy and search descriptions.
+- The current state format is **version 7**, containing only explicit per-mode tool/skill choices and search settings. Older state files are rejected without migration or overwrite. Before first use of this source version, stop DSH and move the old file to a backup location, or configure a new `stateFile` on both policy and registry entries, then configure your modes again. Existing mode JSON exports can still be imported through the menu.
+- Global patch `tools` / `skills` rules, server-level tiers, shared defaults, inheritance exceptions, and the `getConfig` / `updateConfig` API are no longer supported. Manage tiers per mode through the menu.
 
 ### Exporting and importing a policy
 

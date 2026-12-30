@@ -22,7 +22,7 @@ function agentStub(name: string) {
   return {
     id: name,
     options: {},
-    session: { header: { cwd: process.cwd() } },
+    session: { header: { cwd: process.cwd(), agentPreset: 'standard' } },
     ctx: new Context(),
     status: 'idle',
   } as never
@@ -147,7 +147,8 @@ describe('capability-menu-invoke', () => {
   it('preserves the caller session for an On-demand native tool', async () => {
     const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-meta-invoke-')))
     const ctx = await setup(home)
-    await ctx.plugin(policy, { tools: { 'on-demand': ['ppt_list_templates'] }, stateFile: '' })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'ppt_list_templates', tier: 'on-demand' }])
     ctx.tools.register(defineTool({
       name: 'ppt_list_templates',
       description: 'List presentation templates',
@@ -422,13 +423,14 @@ describe('capability-menu-invoke', () => {
       watch: false,
     })
     await ctx.plugin(registry, { stateFile: '' })
-    await ctx.plugin(policy, { tools: { 'on-demand': ['grep'] }, stateFile: '' })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'grep', tier: 'on-demand' }])
     await ctx.plugin(toolMetaInvoke, {})
     const grep = registerNativeTool(ctx, 'grep', 'Search file contents with regular expressions', args => ({ ok: true, received: args }))
     await ctx.capability.refresh()
 
     const agent = agentStub('on-demand-step')
-    // 0.3.0-rc.1 replaced the disposable `toolSet` with a captured `ToolStep`:
+    // Capture the same ToolStep that the host uses:
     // the same object projects the prompt's tool list and admits the calls.
     const toolStep = ToolStep.capture(ctx.tools, agent)
     const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolStep })
@@ -471,7 +473,8 @@ describe('capability-menu-invoke', () => {
       watch: false,
     })
     await ctx.plugin(registry, { stateFile: '' })
-    await ctx.plugin(policy, { tools: { disabled: ['mcp__gongfeng__create_issue'] } })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__gongfeng__create_issue', tier: 'disabled' }])
     await ctx.plugin(toolMetaInvoke, {})
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue')
     await ctx.capability.refresh()
@@ -493,7 +496,8 @@ describe('capability-menu-invoke', () => {
       watch: false,
     })
     await ctx.plugin(registry, { stateFile: '' })
-    await ctx.plugin(policy, { skills: { disabled: ['forbidden-skill'] } })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'skills', id: 'forbidden-skill', tier: 'disabled' }])
     await ctx.plugin(toolMetaInvoke, {})
     await ctx.capability.refresh()
 

@@ -1,4 +1,4 @@
-/** Narrow rc.5 sessions.list contract; mainView excludes background/subagent sessions. */
+/** Narrow sessions.list contract; mainView excludes background/subagent sessions. */
 export interface SessionSource {
   getSnapshot(): { byId: Record<string, { id: string; retainedBy: { mainView?: number }; projectionValues?: Record<string, unknown> }> }
   subscribe(listener: () => void): () => void

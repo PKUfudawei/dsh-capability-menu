@@ -6,7 +6,6 @@ import { Context } from '@deepseek-ai/cordis'
 import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 import { CapabilityPolicyGateway } from '../src/server/remote.ts'
 import { TYPERT_REMOTE } from '../src/client/remote.ts'
-import { SHARED_POLICY } from '../src/policy-defaults.ts'
 import type { SkillLocation } from '../src/locations.ts'
 import type { CapabilityPolicyService } from '../src/policy.ts'
 import type { CapabilityService } from '../src/registry.ts'
@@ -67,7 +66,7 @@ describe('server gateway · @Remote wiring', () => {
     await ctx.plugin({ apply(ctx: Context) {
     ctx.provide('capabilityPolicy', { classifyAll: () => rows } as never)
     ctx.provide('capability', {} as never)
-    // 0.3.0-rc.1 removed `tools.schemas()`; the gateway now reads the registry's
+    // The gateway reads the current tool registry's
     // `getAll()` (through `getUnfilteredToolSchemas`), so the stub answers that.
     ctx.provide('tools', { getAll: (view?: unknown) => { expect(view).toBe(scope); return [{ name: 'bash' }] } } as never)
     ctx.provide('skills', { list: async (options: { scope: unknown }) => {
@@ -254,22 +253,18 @@ describe('server gateway · getPolicyChoices', () => {
     })
     const ctx = new Context()
     ctx.provide('capabilityPolicy', {
-      ready: async () => { events.push('ready') },
       getOverrides,
     } as unknown as CapabilityPolicyService)
     return { gateway: new CapabilityPolicyGateway(ctx), events, getOverrides }
   }
 
-  it('waits for the policy to settle and returns only explicit tool and skill tiers', async () => {
-    // `servers` is part of the stored overrides but not of a portable snapshot,
-    // so the read-only export view must leave it out.
+  it('returns only explicit tool and skill tiers', async () => {
     const { gateway: exportView, events } = exportGateway({
       tools: { bash: 'on-demand', 'mcp__gh__create': 'resident' },
       skills: { writing: 'disabled' },
-      servers: { gh: 'disabled' },
     })
     const choices = await exportView.getPolicyChoices('cordis')
-    expect(events).toEqual(['ready', 'getOverrides:cordis'])
+    expect(events).toEqual(['getOverrides:cordis'])
     expect(choices).toEqual({
       tools: { bash: 'on-demand', 'mcp__gh__create': 'resident' },
       skills: { writing: 'disabled' },
@@ -278,9 +273,9 @@ describe('server gateway · getPolicyChoices', () => {
     expect(choices).not.toHaveProperty('servers')
   })
 
-  it('refuses the shared policy and blank modes without reading overrides', async () => {
+  it('refuses blank and untrimmed modes without reading overrides', async () => {
     const { gateway: exportView, getOverrides } = exportGateway({ tools: {}, skills: {} })
-    for (const mode of ['', '   ', SHARED_POLICY]) {
+    for (const mode of ['', '   ', ' cordis']) {
       await expect(exportView.getPolicyChoices(mode)).rejects.toThrow(/An individual mode is required/)
     }
     expect(getOverrides).not.toHaveBeenCalled()

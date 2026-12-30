@@ -17,7 +17,7 @@ import * as search from '../src/search.ts'
 
 const contexts: Context[] = []
 afterEach(async () => { for (const ctx of contexts.splice(0)) await ctx.fiber.dispose() })
-const agent = (id: string, preset?: string) => ({ id, options: {}, ctx: new Context(), session: { header: { cwd: process.cwd(), agentPreset: preset } } }) as Agent
+const agent = (id: string, preset = 'standard') => ({ id, options: {}, ctx: new Context(), session: { header: { cwd: process.cwd(), agentPreset: preset } } }) as Agent
 const names = ['a-lazy', 'b-resident', 'c-disabled', 'd-resident']
 async function setup() {
   const ctx = new Context()
@@ -61,8 +61,8 @@ it('filters before pagination, updates policy, and preserves meta discovery/load
   await ctx.plugin(registry, { stateFile: '' })
   await ctx.plugin(search)
   await ctx.plugin(invoke)
-  await ctx.plugin(policy, { stateFile: '', skills: { 'on-demand': ['a-lazy'], disabled: ['c-disabled'] } })
-  await ctx.capabilityPolicy.ready()
+  await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'skills', id: 'a-lazy', tier: 'on-demand' }, { kind: 'skills', id: 'c-disabled', tier: 'disabled' }])
   await ctx.capability.refresh()
   const viewer = agent('current')
   const first = value(await call(ctx, viewer))
@@ -82,11 +82,11 @@ it('filters before pagination, updates policy, and preserves meta discovery/load
   expect((await call(ctx, viewer, 'skill', { name: 'a-lazy' })).isError).not.toBe(true)
   expect((await call(ctx, viewer, 'skill', { name: 'c-disabled' })).isError).toBe(true)
   expect((await call(ctx, viewer, 'meta_invoke', { id: 'c-disabled', kind: 'skill' })).isError).toBe(true)
-  await ctx.capabilityPolicy.setOverrides('', [{ kind: 'skills', id: 'a-lazy', tier: 'resident' }])
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'skills', id: 'a-lazy', tier: 'resident' }])
   expect(value(await call(ctx, viewer)).total).toBe(3)
   await ctx.capabilityPolicy.setOverrides('deep-ptc', [{ kind: 'skills', id: 'a-lazy', tier: 'on-demand' }])
   expect(value(await call(ctx, agent('deep', 'deep-ptc'))).total).toBe(3)
-  expect(value(await call(ctx, agent('standard', 'standard'))).total).toBe(4)
+  expect(value(await call(ctx, agent('fresh', 'fresh'))).total).toBe(4)
 })
 
 it('isolates concurrent agents and leaves other directory actions and ordinary reads intact', async () => {
