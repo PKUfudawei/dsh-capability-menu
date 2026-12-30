@@ -29,9 +29,8 @@
 #   caller's agent view so On-demand tools stay runnable without bypassing scope
 #   restrictions; dedups already-loaded skills. Rejects Disabled capabilities.
 # - `capability-menu-policy` (P3): Resident/On-demand/Disabled projection
-#   strategy + 能力菜单 surface. Reads explicit resident/on-demand/disabled
-#   rules (exact name + glob + server:<name>:*) and filters tool
-#   admission through the step or assembly hooks. Web guidance
+#   strategy + 能力菜单 surface. Reads independent per-mode tier choices
+#   and filters tool admission before each model step. Web guidance
 #   sections are filtered at `system-prompt/assemble`. On-demand capabilities remain executable
 #   via `meta_invoke`. Exposes `ctx.capabilityPolicy` to the 能力菜单 tab through
 #   the Typert gateway: the mode tier surface (`classifyAll`/`setPolicyChoices`), the registered-location surface (`listLocations`/`addLocation`/
@@ -60,24 +59,6 @@
       name: '@daweifu/capability-menu/invoke'
     - id: capability-menu-policy
       name: '@daweifu/capability-menu/policy'
-      config:
-        # Native coding tools are cataloged under the reserved `built-in`
-        # pseudo-server and are fully manageable like MCP tools. Unlisted
-        # capabilities default to Resident; list them under `on-demand`/
-        # `disabled` to pull MCP servers, native tools, or skills out of the
-        # model surface. On-demand native tools stay invocable through
-        # `meta_search` → `meta_invoke`. The `meta_search`/`meta_invoke`
-        # control-plane tools and the reserved `run_code` transport never enter
-        # the catalog. Do not name a real MCP server `built-in`.
-        tools:
-          resident:
-            - bash
-            - read
-            - write
-            - edit
-            - read_image
-            - glob
-            - grep
     # Root entry: loads the package main, which mounts the Typert gateway that
     # exposes ctx.capabilityPolicy to the browser. Makes this package a loader
     # entry itself so @deepseek-ai/dsh-client-modules discovers its `dsh.client`

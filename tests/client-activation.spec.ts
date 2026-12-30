@@ -3,9 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { createRemoteMount } from '../src/client/remote-mount.ts'
 
 vi.mock('../src/client/CapabilitySection.tsx', () => ({ CapabilitySection: () => null }))
-vi.mock('../src/client/settings-nav-icon.ts', () => ({
-  installSettingsNavIcon: (ctx: Context) => ctx.effect(() => () => {}, 'nav icon'),
-}))
+vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({ IconFlatListOutlineMedium: () => null }))
 import { apply } from '../src/client/index.ts'
 
 function deferred<T>() {
@@ -21,6 +19,7 @@ function entry() {
   const cleanups: Array<() => unknown> = []
   const pending = deferred<() => Promise<void>>()
   const remote = { catalogVersion: vi.fn() }
+  const registered: string[] = []
   let section: { inject(): { remoteMount: ReturnType<typeof createRemoteMount> } } | undefined
   const effect = vi.fn((callback: () => unknown) => {
     if (!active) throw Object.assign(new Error('INACTIVE_EFFECT'), { code: 'INACTIVE_EFFECT' })
@@ -34,11 +33,11 @@ function entry() {
     get: (key: string) => key === 'sessions' ? { list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => {} } } : remote,
     slots: {
       inject: (_: string, callback: () => void) => effect(callback),
-      register: (spec: typeof section) => { section = spec; return () => {} },
+      register: (spec: typeof section & { name: string }) => { registered.push(spec.name); if (spec.name === 'settings.section') section = spec; return () => {} },
     },
   }
   return {
-    ctx: ctx as unknown as Context, pending, effect, remote,
+    ctx: ctx as unknown as Context, pending, effect, remote, registered,
     state: () => section!.inject().remoteMount,
     dispose() { active = false; for (const cleanup of cleanups.reverse()) cleanup() },
   }
@@ -48,6 +47,7 @@ describe('client activation lifecycle', () => {
   it('registers synchronously while mounting remains pending, then notifies the open panel', async () => {
     const fixture = entry()
     expect(apply(fixture.ctx)).toBeUndefined()
+    expect(fixture.registered).toEqual(['settings.section', 'settings.section.icon'])
     const store = fixture.state()
     expect(store.getSnapshot()).toEqual({ status: 'loading' })
     const changed = vi.fn()

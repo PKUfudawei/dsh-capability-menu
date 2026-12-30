@@ -24,19 +24,15 @@ export type {
   SearchMetadata,
   SearchMetadataUpdate,
 } from './remote.ts'
-import type { CapabilityRow, CapabilityPolicyMethods, CapabilityDiagnostics } from './remote.ts'
+import type { CapabilityRow, CapabilityPolicyMethods } from './remote.ts'
 
 /** Snapshot of the management surface. */
 export interface CapabilitySnapshot {
   readonly rows: readonly CapabilityRow[]
-  /** Retained for API compatibility; catalog reads do not populate diagnostics. */
-  readonly diagnostics?: CapabilityDiagnostics
 }
 
 /** The Host `capabilityPolicy` remote face (generated contribution). */
-export interface CapabilityPolicyRemote
-  extends Omit<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics' | 'previewSkillSync' | 'syncSkills'>,
-    Partial<Pick<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics' | 'previewSkillSync' | 'syncSkills'>> {}
+export type CapabilityPolicyRemote = CapabilityPolicyMethods
 
 /** Unwrap a RemoteResult-like, throwing a readable error on failure. */
 export function unwrap<T>(

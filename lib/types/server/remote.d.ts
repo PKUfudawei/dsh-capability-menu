@@ -12,7 +12,7 @@ import type { CapabilityClassification, CapabilityPolicyService } from '../polic
 import type { CapabilityDetail, SkillDirEntry, CapabilityService, CapabilityDiagnostics, SearchMetadata, SearchMetadataUpdate } from '../registry.ts';
 import type { McpInput, McpLocation, McpUpdateInput, SkillLocation, SkillUpdateStatus } from '../locations.ts';
 import { type SelfUpdateStatus } from './self-update.ts';
-import { type SkillSyncPreview } from '../policy-defaults.ts';
+import { type PolicyEdit, type SkillSyncPreview } from '../policy-types.ts';
 import type { PolicyChoiceMaps } from '../policy-snapshot.ts';
 declare module '@deepseek-ai/cordis' {
     interface Context {
@@ -52,11 +52,7 @@ export declare class CapabilityPolicyGateway extends TypertRemoteService {
     switchSelfToNpm(version: string): Promise<void>;
     /** Classify every capability currently indexed by `ctx.capability`. */
     classifyAll(preset?: string): Promise<CapabilityClassification[]>;
-    setPolicyChoices(preset: string, changes: {
-        kind: 'tools' | 'skills' | 'servers';
-        id: string;
-        tier: import('../policy.ts').CapabilityClass | null;
-    }[]): Promise<void>;
+    setPolicyChoices(preset: string, changes: PolicyEdit[]): Promise<void>;
     /**
      * Explicit tool and skill tiers stored for one individual mode, for the
      * policy export. Server overrides, credentials, paths and diagnostics are

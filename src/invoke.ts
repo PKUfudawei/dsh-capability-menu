@@ -230,8 +230,7 @@ export function apply(ctx: Context, config: Config = {}): void {
           }
         }
         // Forward through the host's official executor as a one-call batch.
-        // DSH 0.3.0-rc.1 has only this signature; the single-call form the
-        // oldest hosts took was removed in DSH 0.2.2+ / 0.3.0 and is no longer worth a branch here.
+        // Forward through the host batch executor so scope restrictions and guards apply.
         // Keep the caller's agent for every target, including MCP and On-demand
         // tools. Executing on the global view would drop the target's session and
         // could bypass restrictions on the caller's tool view.

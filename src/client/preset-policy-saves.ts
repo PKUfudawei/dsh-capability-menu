@@ -18,7 +18,6 @@ export class PresetPolicySaves {
     if (!queue) {
       queue = new PolicySaveQueue(async changes => {
         const remote = this.remote()
-        if (!remote.setPolicyChoices) throw new Error('Host policy scope API unavailable; restart DSH')
         unwrap(await remote.setPolicyChoices(preset, changes), 'setPolicyChoices')
       }, () => { this.version++; for (const listener of this.listeners) listener() })
       this.queues.set(preset, queue)

@@ -22,7 +22,7 @@ import { ADOPTABLE_SKILL_SOURCES, PROJECT_SKILL_SOURCES } from '../constants.ts'
 import { checkSelfUpdate, installSelfUpdate, switchSelfToNpm, type SelfUpdateStatus } from './self-update.ts'
 import { basename, dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { SHARED_POLICY, type SkillSyncPreview } from '../policy-defaults.ts'
+import { assertMode, type PolicyEdit, type SkillSyncPreview } from '../policy-types.ts'
 import type { PolicyChoiceMaps } from '../policy-snapshot.ts'
 
 // The `ctx.capabilityPolicy` augmentation lives in `@daweifu/capability-menu`
@@ -85,8 +85,6 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
   /** Classify every capability currently indexed by `ctx.capability`. */
   @Remote('classifyAll')
   async classifyAll(preset?: string): Promise<CapabilityClassification[]> {
-    if (preset === SHARED_POLICY) throw new Error('Select an individual mode')
-    await this.ctx.capabilityPolicy.ready?.()
     const rows = [...this.ctx.capabilityPolicy.classifyAll(preset)]
     if (!preset) return rows
     const presets = this.ctx.get('agentPresets') as Parameters<typeof withAgentPresetScope>[0] | undefined
@@ -102,8 +100,8 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
   }
 
   @Remote('setPolicyChoices')
-  async setPolicyChoices(preset: string, changes: { kind: 'tools' | 'skills' | 'servers'; id: string; tier: import('../policy.ts').CapabilityClass | null }[]): Promise<void> {
-    if (!preset.trim() || preset === SHARED_POLICY || changes.some(change => change.kind === 'servers' || change.tier === null)) throw new Error('An individual mode and an explicit tool or skill tier are required')
+  async setPolicyChoices(preset: string, changes: PolicyEdit[]): Promise<void> {
+    assertMode(preset)
     await this.ctx.capabilityPolicy.setOverrides(preset, changes)
   }
 
@@ -114,8 +112,7 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
    */
   @Remote('getPolicyChoices')
   async getPolicyChoices(preset: string): Promise<PolicyChoiceMaps> {
-    if (!preset.trim() || preset === SHARED_POLICY) throw new Error('An individual mode is required')
-    await this.ctx.capabilityPolicy.ready?.()
+    assertMode(preset)
     const { tools, skills } = this.ctx.capabilityPolicy.getOverrides(preset)
     return {
       tools: Object.fromEntries(Object.entries(tools)),
@@ -125,7 +122,7 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
 
   @Remote('previewSkillSync')
   async previewSkillSync(source: string, targets: string[]): Promise<SkillSyncPreview> {
-    if (!source.trim() || source === SHARED_POLICY || !Array.isArray(targets) || targets.length === 0 || targets.some(id => !id.trim() || id === source || id === SHARED_POLICY) || new Set(targets).size !== targets.length) throw new Error('Select distinct destination modes')
+    if (!source.trim() || !Array.isArray(targets) || targets.length === 0 || targets.some(id => !id.trim() || id === source) || new Set(targets).size !== targets.length) throw new Error('Select distinct destination modes')
     const skills = (await this.classifyAll(source)).filter(row => row.kind === 'skill').sort((a, b) => a.id.localeCompare(b.id))
     const rows: SkillSyncPreview['targets'] = []
     for (const preset of [...targets].sort()) {
@@ -169,7 +166,7 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
   @Remote('getDetail')
   async getDetail(id: string, preset?: string): Promise<CapabilityDetail | undefined> {
     const presets = this.ctx.get('agentPresets') as Parameters<typeof withAgentPresetScope>[0] | undefined
-    if (preset && preset !== SHARED_POLICY && presets) return withAgentPresetScope(presets, preset, scope => this.ctx.capability.getDetail(id, undefined, { scope }))
+    if (preset && presets) return withAgentPresetScope(presets, preset, scope => this.ctx.capability.getDetail(id, undefined, { scope }))
     return this.ctx.capability.getDetail(id)
   }
 

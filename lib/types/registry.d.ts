@@ -90,7 +90,7 @@ export interface CapabilityRecord {
     /** Token-trimmed short description used by `meta_search` list mode. */
     readonly summary: string;
 }
-/** Agent-preset scope API in DSH 0.2. */
+/** Agent-preset scope API in the current DSH SDK. */
 interface AgentPresetScopes {
     list(): Promise<Array<{
         id: string;

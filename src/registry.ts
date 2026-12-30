@@ -15,7 +15,7 @@ import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { BUILT_IN_SERVER, MCP_ID_PREFIX } from './constants.ts'
-import { migrateLegacySearchState, readMenuState, writeSearchState } from './policy-state.ts'
+import { readMenuState, writeSearchState } from './policy-state.ts'
 
 // Re-exported for the package's public surface (`/registry` subpath).
 export { BUILT_IN_SERVER, MCP_ID_PREFIX }
@@ -104,7 +104,7 @@ export interface CapabilityRecord {
   readonly summary: string
 }
 
-/** Agent-preset scope API in DSH 0.2. */
+/** Agent-preset scope API in the current DSH SDK. */
 interface AgentPresetScopes {
   list(): Promise<Array<{ id: string; broken?: string }>>
   /** The scope must stay retained during enumeration. */
@@ -432,7 +432,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const weighting = config.weighting ?? 0.1
   const dshHome = process.env['DSH_HOME']?.trim()
   const stateFile = (config.stateFile ?? join(dshHome || join(homedir(), '.dsh'), 'capability-menu-policy.json')).trim()
-  const legacySearchFile = stateFile.length > 0 ? join(dirname(stateFile), 'capability-menu-search-metadata.json') : ''
   const searchSettingsEnabled = stateFile.length > 0
   const refreshDebounceMs = config.refreshDebounceMs ?? 200
   assertPositiveInteger('summaryMaxChars', summaryMaxChars, 20)
@@ -454,11 +453,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const metadata = new Map<string, string>()
   const metadataKey = (kind: CapabilityKind, id: string): string => `${kind}:${id}`
   if (searchSettingsEnabled) {
-    try {
-      await migrateLegacySearchState(stateFile, legacySearchFile)
-    } catch (error) {
-      ctx.logger.warn(`capability-registry: legacy search migration failed (${legacySearchFile}): ${String(error)}`)
-    }
     try {
       const saved = (await readMenuState(stateFile)).search
       if (saved.summaryMaxChars !== undefined) {
@@ -1189,9 +1183,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     },
 
     diagnostics(): CapabilityDiagnostics {
-      const policy = ctx.get('capabilityPolicy')
-      const count = policy === undefined ? 0 : this.search({ maxResults: Number.MAX_SAFE_INTEGER })
-        .filter(record => policy.classifyCapability(record.id, record.kind) === 'on-demand').length
+      const count = toolRecords.size + skillRecords.size
       return {
         unavailableSkills,
         shadowedSkills,

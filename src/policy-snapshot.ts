@@ -11,22 +11,21 @@
  * can be unit tested without React or a DOM.
  */
 
+import { CAPABILITY_TIERS, type PolicyChoices } from './policy-types.ts'
+
 export const POLICY_SNAPSHOT_SCHEMA = 'dsh-capability-menu/policy'
 export const POLICY_SNAPSHOT_VERSION = 1
 /** Upper bound for an imported document, in characters. */
 export const POLICY_SNAPSHOT_MAX_CHARS = 1024 * 1024
 /** Upper bound for the number of explicit entries in one snapshot. */
 export const POLICY_SNAPSHOT_MAX_CHOICES = 4096
-export const POLICY_SNAPSHOT_TIERS = ['resident', 'on-demand', 'disabled'] as const
+export const POLICY_SNAPSHOT_TIERS = CAPABILITY_TIERS
 
 export type PolicySnapshotTier = (typeof POLICY_SNAPSHOT_TIERS)[number]
 export type PolicySnapshotKind = 'tools' | 'skills'
 
 /** Explicit tool and skill tiers stored for one mode, grouped by capability kind. */
-export interface PolicyChoiceMaps {
-  tools: Record<string, PolicySnapshotTier>
-  skills: Record<string, PolicySnapshotTier>
-}
+export type PolicyChoiceMaps = PolicyChoices
 
 export interface PolicySnapshot {
   /** Identifies this document as a capability-menu policy snapshot. */

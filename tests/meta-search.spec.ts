@@ -1,3 +1,4 @@
+const onDemandContexts = new WeakSet<Context>()
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
@@ -20,7 +21,7 @@ function agentStub(name: string) {
   return {
     id: name,
     options: {},
-    session: { header: { cwd: process.cwd() } },
+    session: { header: { cwd: process.cwd(), agentPreset: 'standard' } },
     ctx: new Context(),
     status: 'idle',
   } as never
@@ -37,11 +38,8 @@ async function setup(home: string, config: toolMetaSearch.Config = {}, registryC
     watch: false,
   })
   await ctx.plugin(registry, { stateFile: '', ...registryConfig })
-  await ctx.plugin(policy, {
-    stateFile: '',
-    tools: { 'on-demand': ['mcp__*', 'grep'] },
-    skills: { 'on-demand': ['*'] },
-  })
+  await ctx.plugin(policy, { stateFile: '' })
+  onDemandContexts.add(ctx)
   await ctx.plugin(toolMetaSearch, config)
   return ctx
 }
@@ -90,6 +88,7 @@ async function runTool(
   args: Record<string, unknown>,
   agent: ReturnType<typeof agentStub> = agentStub('agent'),
 ): Promise<{ value: unknown; isError: boolean }> {
+  if (onDemandContexts.has(ctx)) await ctx.capabilityPolicy.setOverrides('standard', ctx.capability.search({ maxResults: Number.MAX_SAFE_INTEGER }).map(row => ({ kind: row.kind === 'tool' ? 'tools' : 'skills', id: row.id, tier: 'on-demand' })))
   const result = await executeOne(ctx, {
     callId: ToolCallId(`call-${name}`),
     name,
@@ -262,7 +261,8 @@ describe('capability-menu-search', () => {
     await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(registry, { stateFile: '' })
-    await ctx.plugin(policy, { stateFile: '', tools: { 'on-demand': ['mcp__km__search'] } })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__km__search', tier: 'on-demand' }])
     await ctx.plugin(toolMetaSearch, {})
     const resident = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue')
     const onDemand = registerMcpTool(ctx, 'km', 'search', 'Search issues')
@@ -288,7 +288,8 @@ describe('capability-menu-search', () => {
       watch: false,
     })
     await ctx.plugin(registry, { stateFile: '' })
-    await ctx.plugin(policy, { tools: { disabled: ['mcp__gongfeng__create_issue'] } })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__gongfeng__create_issue', tier: 'disabled' }])
     await ctx.plugin(toolMetaSearch, {})
     const issue = registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue')
     await ctx.capability.refresh()
@@ -314,10 +315,8 @@ describe('capability-menu-search', () => {
       watch: false,
     })
     await ctx.plugin(registry, { stateFile: '' })
-    await ctx.plugin(policy, { tools: {
-      disabled: ['mcp__gongfeng__blocked_issue'],
-      'on-demand': ['mcp__gongfeng__open_issue'],
-    } })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__gongfeng__blocked_issue', tier: 'disabled' }, { kind: 'tools', id: 'mcp__gongfeng__open_issue', tier: 'on-demand' }])
     await ctx.plugin(toolMetaSearch, {})
     // Registered first, so it ranks first for the shared keyword — and used to
     // eat the only result slot before being filtered out.
@@ -344,7 +343,8 @@ describe('capability-menu-search', () => {
       watch: false,
     })
     await ctx.plugin(registry, { stateFile: '' })
-    await ctx.plugin(policy, { skills: { disabled: ['forbidden-skill'] } })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'skills', id: 'forbidden-skill', tier: 'disabled' }])
     await ctx.plugin(toolMetaSearch, {})
     await ctx.capability.refresh()
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { SkillSyncPreview } from '../policy-defaults.ts'
+import type { SkillSyncPreview } from '../policy-types.ts'
 import type { CapabilitySectionInjected } from './capability-ui.ts'
 import { unwrapMessage, type CapabilityPolicyRemote } from './catalog-client.ts'
 import type { ModeNames } from './mode-names.ts'
@@ -16,7 +16,6 @@ export function SkillSyncDialog({ remote, source, modeNames, saves, t }: {
   const [done, setDone] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { if (open) dialog.current?.showModal() }, [open])
-  if (!remote.previewSkillSync || !remote.syncSkills) return null
   const ids = modeNames.ids.filter(id => id !== source)
   const run = async (confirm: boolean) => {
     setBusy(true); setError('')
@@ -24,9 +23,9 @@ export function SkillSyncDialog({ remote, source, modeNames, saves, t }: {
       await saves.flush()
       if (saves.dirty || saves.failures.length) throw new Error(t('syncSaveFirst'))
       if (confirm && preview) {
-        unwrapMessage(await remote.syncSkills!(source, targets, preview.revision))
+        unwrapMessage(await remote.syncSkills(source, targets, preview.revision))
         setDone(true); setOpen(false)
-      } else setPreview(unwrapMessage(await remote.previewSkillSync!(source, targets)))
+      } else setPreview(unwrapMessage(await remote.previewSkillSync(source, targets)))
     } catch (error) { setError(String(error)); setPreview(null) }
     finally { setBusy(false) }
   }

@@ -279,7 +279,7 @@ describe('GitHub Skill updates', () => {
 })
 
 
-describe('legacy Skill source recovery', () => {
+describe('Skill source association', () => {
   async function oldSnapshot() {
     const f = await fixture()
     await f.writeSkill('alpha', 'Original snapshot')
@@ -382,15 +382,23 @@ describe('legacy Skill source recovery', () => {
   it('reports the distinct-version limit without writing provenance', async () => {
     const f = await fixture()
     await f.writeSkill('alpha', 'Version 0')
-    f.commit('Initial version')
+    const initial = f.commit('Initial version')
     await cp(join(f.repo, 'skills/alpha'), join(f.skillsDir, 'alpha'), { recursive: true })
+    // Build real distinct trees in one Git process. Hundreds of individual
+    // add/commit/rev-parse processes can exhaust the test timeout on macOS.
+    let history = ''
     for (let version = 1; version <= 200; version++) {
-      await f.writeSkill('alpha', `Version ${version}`)
-      f.commit(`Version ${version}`)
+      const body = `---\nname: alpha\ndescription: Test Skill\n---\n\nVersion ${version}\n`
+      const message = `Version ${version}\n`
+      history += `commit refs/heads/main\nmark :${version}\ncommitter Test <test@example.invalid> ${1700000000 + version} +0000\ndata ${Buffer.byteLength(message)}\n${message}from ${version === 1 ? initial : `:${version - 1}`}\nM 100644 inline skills/alpha/SKILL.md\ndata ${Buffer.byteLength(body)}\n${body}\n`
     }
+    execFileSync('git', ['fast-import', '--quiet'], { cwd: f.repo, input: history })
+    git(f.repo, 'reset', '--hard', 'HEAD')
+    // Isolate the version-count boundary from the separate elapsed-time limit.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now())
     await expect(f.registry.associateGitHubSkillSource('alpha', f.sourceUrl)).rejects.toThrow(/历史搜索达到限制/)
     expect((await f.registry.checkSkillUpdate('alpha')).status).toBe('unmanaged')
-  })
+  }, 90_000)
 
   it('preserves provenance when a replacement repository cannot be fetched', async () => {
     const f = await oldSnapshot()

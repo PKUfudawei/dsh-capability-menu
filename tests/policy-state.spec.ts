@@ -1,106 +1,71 @@
-import { describe, expect, it } from 'vitest'
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { migrateLegacySearchState, readMenuState, initializeModePolicies, writeModeChoices, writeSearchState, writeTierState } from '../src/policy-state.ts'
-import { writePolicyBatch } from '../src/policy-state.ts'
-import { SHARED_POLICY } from '../src/policy-defaults.ts'
+import { MENU_STATE_VERSION, readMenuState, writePolicyBatch, writeSearchState } from '../src/policy-state.ts'
 
-describe('unified menu state', () => {
-  it('commits multiple independent modes without losing concurrent search writes', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'dsh-menu-batch-'))
-    const file = join(dir, 'state.json')
-    await initializeModePolicies(file, {})
+const dirs: string[] = []
+afterEach(async () => { for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true }) })
+async function file() { const dir = await mkdtemp(join(tmpdir(), 'menu-state-')); dirs.push(dir); return join(dir, 'state.json') }
+
+describe('current menu state', () => {
+  it('preserves concurrent edits across modes, capabilities and search settings', async () => {
+    const path = await file()
     await Promise.all([
-      writePolicyBatch(file, ['one', 'two'].map(preset => ({ preset, changes: [{ kind: 'skills' as const, id: 'A', tier: 'resident' as const }] }))),
-      writeSearchState(file, { description: { key: 'skill:A', value: 'A summary' } }),
+      writePolicyBatch(path, [{ preset: 'coding', changes: [{ kind: 'tools', id: 'bash', tier: 'disabled' }] }]),
+      writePolicyBatch(path, [{ preset: 'coding', changes: [{ kind: 'skills', id: 'slides', tier: 'on-demand' }] }]),
+      writePolicyBatch(path, [{ preset: 'writing', changes: [{ kind: 'tools', id: 'bash', tier: 'resident' }] }]),
+      writeSearchState(path, { description: { key: 'tool:bash', value: 'Run commands' } }),
+      writeSearchState(path, { summaryMaxChars: 120 }),
     ])
-    await writePolicyBatch(file, [{ preset: 'one', changes: [{ kind: 'skills', id: 'A', tier: 'disabled' }] }])
-    const state = await readMenuState(file)
-    expect(state.defaults).toBeUndefined()
-    expect(state.modes?.one.choices.skills.A).toBe('disabled')
-    expect(state.modes?.two.choices.skills.A).toBe('resident')
-    expect(state.search.descriptions.get('skill:A')).toBe('A summary')
-    const before = await readFile(file, 'utf8')
-    await expect(writePolicyBatch(file, [{ preset: 'two', changes: [{ kind: 'skills', id: 'A', tier: 'disabled' }] }, { preset: 'bad', changes: [{ kind: 'servers', id: 'server', tier: 'disabled' }] }])).rejects.toThrow()
-    expect(await readFile(file, 'utf8')).toBe(before)
-  })
-  it('merges concurrent mode choices without clobbering other modes or search', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'dsh-menu-modes-'))
-    const file = join(dir, 'state.json')
-    await writeFile(file, JSON.stringify({ version: 2, tools: { bash: 'disabled' }, skills: {}, search: { descriptions: { 'tool:bash': 'Shell' } } }))
-    await initializeModePolicies(file, {})
-    await Promise.all([
-      writeModeChoices(file, 'coding', [{ kind: 'tools', id: 'bash', tier: 'resident' }]),
-      writeModeChoices(file, 'coding', [{ kind: 'skills', id: 'slides', tier: 'disabled' }]),
-      writeModeChoices(file, 'writing', [{ kind: 'tools', id: 'bash', tier: 'on-demand' }]),
-      writeSearchState(file, { summaryMaxChars: 200 }),
-    ])
-    // Another process attempting migration must not replace committed modes.
-    await initializeModePolicies(file, {})
-    const state = await readMenuState(file)
-    expect(state.modes?.coding.choices.tools.bash).toBe('resident')
-    expect(state.modes?.coding.choices.skills.slides).toBe('disabled')
-    expect(state.modes?.writing.choices.tools.bash).toBe('on-demand')
-    expect(state.search.descriptions.get('tool:bash')).toBe('Shell')
-    expect(state.search.summaryMaxChars).toBe(200)
-  })
-  it('migrates legacy search choices without losing tier choices', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'dsh-menu-state-'))
-    const stateFile = join(dir, 'capability-menu-policy.json')
-    const legacyFile = join(dir, 'capability-menu-search-metadata.json')
-    await writeFile(stateFile, JSON.stringify({ version: 1, tools: { bash: 'resident' }, skills: { slides: 'on-demand' } }))
-    await writeFile(legacyFile, JSON.stringify({
-      _settings: { summaryMaxChars: 180 },
-      'skill:slides': { description: 'Make presentation slides' },
-    }))
-
-    expect(await migrateLegacySearchState(stateFile, legacyFile)).toBe(true)
-    const state = await readMenuState(stateFile)
-    expect(state.tiers.tool.get('bash')).toBe('resident')
-    expect(state.tiers.skill.get('slides')).toBe('on-demand')
-    expect(state.search.summaryMaxChars).toBe(180)
-    expect(state.search.descriptions.get('skill:slides')).toBe('Make presentation slides')
-    expect(JSON.parse(await readFile(stateFile, 'utf8')).version).toBe(3)
-    const backup = (await readdir(dir)).find(name => name.startsWith('capability-menu-search-metadata.json.migrated-'))
-    expect(backup).toBeDefined()
-    expect(await readFile(join(dir, backup!), 'utf8')).toContain('Make presentation slides')
-
-    await writeSearchState(stateFile, { description: { key: 'skill:slides', value: 'New description' } })
-    expect(await migrateLegacySearchState(stateFile, legacyFile)).toBe(false)
-    expect((await readMenuState(stateFile)).search.descriptions.get('skill:slides')).toBe('New description')
-  })
-
-  it('preserves both sections when policy and search write together', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'dsh-menu-state-'))
-    const stateFile = join(dir, 'capability-menu-policy.json')
-    await Promise.all([
-      writeTierState(stateFile, { tool: new Map([['bash', 'on-demand']]), skill: new Map() }),
-      writeSearchState(stateFile, { description: { key: 'tool:bash', value: 'Run a command' } }),
-      writeSearchState(stateFile, { summaryMaxChars: 120 }),
-    ])
-
-    const state = await readMenuState(stateFile)
-    expect(state.tiers.tool.get('bash')).toBe('on-demand')
-    expect(state.search.descriptions.get('tool:bash')).toBe('Run a command')
-    expect(state.search.summaryMaxChars).toBe(120)
-  })
-
-  it('imports legacy search choices after a tier edit upgraded the state file', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'dsh-menu-state-'))
-    const stateFile = join(dir, 'capability-menu-policy.json')
-    const legacyFile = join(dir, 'capability-menu-search-metadata.json')
-    await writeFile(stateFile, JSON.stringify({ version: 1, tools: {}, skills: {} }))
-    await writeFile(legacyFile, JSON.stringify({
-      _settings: { summaryMaxChars: 160 },
-      'tool:bash': { description: 'Run commands' },
-    }))
-    await writeTierState(stateFile, { tool: new Map([['bash', 'on-demand']]), skill: new Map() })
-
-    expect(await migrateLegacySearchState(stateFile, legacyFile)).toBe(true)
-    const state = await readMenuState(stateFile)
-    expect(state.tiers.tool.get('bash')).toBe('on-demand')
-    expect(state.search.summaryMaxChars).toBe(160)
+    const state = await readMenuState(path)
+    expect(state.modes.coding.choices).toEqual({ tools: { bash: 'disabled' }, skills: { slides: 'on-demand' } })
+    expect(state.modes.writing.choices.tools.bash).toBe('resident')
     expect(state.search.descriptions.get('tool:bash')).toBe('Run commands')
+    expect(state.search.summaryMaxChars).toBe(120)
+    expect(JSON.parse(await readFile(path, 'utf8')).version).toBe(MENU_STATE_VERSION)
+  })
+
+  it('rejects an entire multi-mode transaction if any choice is invalid', async () => {
+    const path = await file()
+    await writeSearchState(path, { summaryMaxChars: 120 })
+    const before = await readFile(path, 'utf8')
+    await expect(writePolicyBatch(path, [
+      { preset: 'one', changes: [{ kind: 'tools', id: 'bash', tier: 'disabled' }] },
+      { preset: 'two', changes: [{ kind: 'servers', id: 'github', tier: 'disabled' }] } as never,
+    ])).rejects.toThrow()
+    expect(await readFile(path, 'utf8')).toBe(before)
+  })
+
+  it.each([1, 2, 3, 4, 5, 6, 8])('rejects unsupported version %i without changing the file', async version => {
+    const path = await file()
+    const original = JSON.stringify({ version, modes: {}, search: {} })
+    await writeFile(path, original)
+    await expect(readMenuState(path)).rejects.toThrow('Unsupported menu state version')
+    await expect(writeSearchState(path, { summaryMaxChars: 200 })).rejects.toThrow()
+    expect(await readFile(path, 'utf8')).toBe(original)
+  })
+
+  it('rejects removed rule/default fields instead of silently changing their meaning', async () => {
+    const path = await file()
+    await writeFile(path, JSON.stringify({ version: MENU_STATE_VERSION, modes: { coding: { tools: { disabled: ['*'] }, choices: { tools: {}, skills: {} } } } }))
+    await expect(readMenuState(path)).rejects.toThrow('Unknown menu state field')
+  })
+
+  it('treats prototype-like mode and capability names as ordinary data', async () => {
+    const path = await file()
+    await writePolicyBatch(path, [{ preset: '__proto__', changes: [{ kind: 'tools', id: 'constructor', tier: 'disabled' }, { kind: 'skills', id: '__proto__', tier: 'on-demand' }] }])
+    const { choices } = (await readMenuState(path)).modes.__proto__
+    expect(Object.keys(choices.tools)).toEqual(['constructor'])
+    expect(Object.getOwnPropertyDescriptor(choices.skills, '__proto__')?.value).toBe('on-demand')
+  })
+
+  it('enforces search limits without losing the last saved value', async () => {
+    const path = await file()
+    await writeSearchState(path, { description: { key: 'tool:bash', value: 'x'.repeat(40) } })
+    await expect(writeSearchState(path, { summaryMaxChars: 20 })).rejects.toThrow()
+    expect((await readMenuState(path)).search.descriptions.get('tool:bash')).toHaveLength(40)
+    await writeSearchState(path, { description: { key: 'tool:bash' } })
+    expect((await readMenuState(path)).search.descriptions.size).toBe(0)
   })
 })

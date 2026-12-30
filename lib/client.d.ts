@@ -4,13 +4,45 @@ var exports = module.exports;
 
 import { Context } from "@deepseek-ai/cordis";
 import "react";
-import z from "@deepseek-ai/schemastery";
+import { RemoteResult } from "@deepseek-ai/dsh-typert-protocol";
+import "@deepseek-ai/schemastery";
 import { ScopeKey } from "@deepseek-ai/dsh-scope";
 import { JsonSchemaNode } from "@deepseek-ai/dsh-tools";
-import { Agent } from "@deepseek-ai/dsh-agent";
-import "@deepseek-ai/dsh-system-prompt";
-import { RemoteResult } from "@deepseek-ai/dsh-typert-protocol";
 import { BuiltInPresetCopyKey, PresetDisplaySource } from "@deepseek-ai/dsh-agent-preset-registry/types";
+//#region src/policy-types.d.ts
+/** Current per-mode policy contract, shared by the host and browser. */
+declare const CAPABILITY_TIERS: readonly ["resident", "on-demand", "disabled"];
+type CapabilityClass = (typeof CAPABILITY_TIERS)[number];
+type PolicyKind = 'tools' | 'skills';
+interface PolicyChoices {
+  tools: Record<string, CapabilityClass>;
+  skills: Record<string, CapabilityClass>;
+}
+interface PolicyEdit {
+  kind: PolicyKind;
+  id: string;
+  tier: CapabilityClass;
+}
+interface SkillSyncPreview {
+  source: string;
+  targets: {
+    preset: string;
+    changes: {
+      id: string;
+      before: CapabilityClass;
+      after: CapabilityClass;
+    }[];
+    skipped: string[];
+    counts: Record<CapabilityClass, number>;
+  }[];
+  /** A changed policy or catalog requires another preview. */
+  revision: string;
+}
+//#endregion
+//#region src/policy-snapshot.d.ts
+/** Explicit tool and skill tiers stored for one mode, grouped by capability kind. */
+type PolicyChoiceMaps = PolicyChoices;
+//#endregion
 //#region src/registry.d.ts
 /**
  * Kinds of capability the catalog can hold.
@@ -261,337 +293,9 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 //#endregion
-//#region src/policy-rules.d.ts
-/**
- * Canonical policy classes, mirroring the registry's `CapabilityKind`.
- *
- * - `resident`: the capability is on the dsh-native exposure surface — tools in
- *   the step's request `tools` payload, skills in the
- *   `<available_skills>` catalog — so the model can call/load it single-hop.
- * - `on-demand`: absent from the native surface but discoverable in the
- *   persistent meta registry; the model reaches it via `meta_search` then
- *   `meta_invoke` (catalog-resident, load/execute on demand).
- * - `disabled`: neither resident nor discoverable nor executable.
- */
-type CapabilityClass = 'resident' | 'on-demand' | 'disabled';
-/**
- * A single classify rule: an exact name or a `*`-glob pattern.
- * A pattern matches a capability id (`mcp__<server>__<raw>`, a native tool
- * name, or a bare skill name) or a server name (`server:<name>`).
- */
-interface PolicyRule {
-  /** Whether the rule is a literal exact name (`*` free) or a glob pattern. */
-  readonly wildcard: boolean;
-  /** The normalized pattern/literal this rule represents. */
-  readonly pattern: string;
-  /** When non-empty, this rule only applies to the given capability kind. */
-  readonly kind?: CapabilityKind;
-  /** When `'server'`, the pattern is matched against the server name only. */
-  readonly target: 'id' | 'server';
-}
-/**
- * Per-kind explicit configuration. `resident`/`on-demand`/`disabled` are
- * ordered lists of exact-name / glob rules. Empty lists mean "nothing
- * explicitly classified", so the default (`resident`) applies.
- */
-interface CapabilitySetConfig {
-  /** Explicitly-Resident rule list (exact name or glob). */
-  resident?: string[];
-  /** Explicitly-On-demand rule list (exact name or glob). */
-  'on-demand'?: string[];
-  /** Explicitly-Disabled rule list (exact name or glob); wins over everything. */
-  disabled?: string[];
-}
-/** A compiled rule set for one capability kind. */
-interface CompiledCapabilityRules {
-  readonly resident: readonly PolicyRule[];
-  readonly onDemand: readonly PolicyRule[];
-  readonly disabled: readonly PolicyRule[];
-}
-//#endregion
-//#region src/location-types.d.ts
-interface SkillUpdateStatus$1 {
-  readonly status: 'current' | 'available' | 'modified' | 'unmanaged';
-  readonly name: string;
-  readonly entryDir: string;
-  readonly sourceUrl?: string;
-  readonly latestCommitUrl?: string;
-  readonly latestCommitRevision?: string;
-  readonly latestCommitSubject?: string;
-  readonly installedRevision?: string;
-  readonly latestRevision?: string;
-  readonly changedFiles?: readonly string[];
-  readonly compareUrl?: string;
-  readonly gitManaged?: boolean;
-}
-/** One MCP server, as declared in the patch file. */
-interface McpLocation$1 {
-  /** Patch row id (e.g. `mcp-gongfeng`). */
-  readonly id: string;
-  readonly serverName: string;
-  readonly transport: 'stdio' | 'streamable-http';
-  readonly disabled: boolean;
-  /** stdio: executable, argv, extra environment, working directory. */
-  readonly command?: string;
-  readonly args?: readonly string[];
-  readonly env?: Readonly<Record<string, string>>;
-  readonly cwd?: string;
-  /** streamable-http: endpoint and extra request headers (auth lives here). */
-  readonly url?: string;
-  readonly headers?: Readonly<Record<string, string>>;
-  /** Per-tool-call timeout in milliseconds (`dsh-mcp-client` default 60000). */
-  readonly toolCallTimeoutMs?: number;
-}
-/** Which skill root an entry lives in. */
-type SkillRootKind = 'user' | 'project';
-/** One skill entry under a managed skill root. */
-interface SkillLocation$1 {
-  /**
-   * The entry's own name — the symlink or directory under `entryDir`. This is
-   * what remove and update address, and it is *not* necessarily the skill's
-   * name: `addSkill` derives the link name from the source directory's basename.
-   */
-  readonly name: string;
-  /**
-   * The name the skill declares in its own `SKILL.md` frontmatter. That is the
-   * identity dsh keys the skill by, and what the capability panel's rows are
-   * named, so it is the field to match a row against. Absent when the manifest
-   * cannot be read — there is no declared name to disagree with `name` then.
-   */
-  readonly skillName?: string;
-  /** The entry itself: `<entryDir>/<name>`, a symlink or a real directory. */
-  readonly path: string;
-  /** True when the entry is a symlink to a directory outside the skill root. */
-  readonly linked: boolean;
-  /**
-   * False when dsh would not load the entry: no `SKILL.md`, or a frontmatter
-   * that is not a YAML mapping with a kebab-case `name` and a `description`.
-   */
-  readonly valid: boolean;
-  /** `user` for the default root, `project` for a project's own skill root. */
-  readonly root: SkillRootKind;
-  /**
-   * The skills directory holding the entry (`…/.dsh/skills` or
-   * `…/.agents/skills`). Opaque to callers: pass it back to update or remove,
-   * rather than rebuilding it from parts.
-   */
-  readonly entryDir: string;
-  /** The directory the entry points at, with symlinks resolved. */
-  readonly target?: string;
-}
-/**
- * Input for editing a declared MCP server. `serverName` is deliberately absent:
- * it is the row's identity and is baked into every `mcp__<serverName>__<tool>`
- * name, session history and permission rule, so editing must not change it.
- */
-type McpUpdateInput$1 = Omit<McpInput$1, 'serverName'>;
-/** Input for registering a new MCP server. */
-interface McpInput$1 {
-  readonly serverName: string;
-  readonly transport: 'stdio' | 'streamable-http';
-  readonly command?: string;
-  readonly args?: readonly string[];
-  readonly env?: Readonly<Record<string, string>>;
-  readonly cwd?: string;
-  readonly url?: string;
-  readonly headers?: Readonly<Record<string, string>>;
-  /** Per-tool-call timeout in milliseconds; omit to use the dsh default. */
-  readonly toolCallTimeoutMs?: number;
-}
-//#endregion
-//#region src/policy.d.ts
-/** Resident / On-demand / Disabled projection policy configuration. */
-interface Config {
-  /** Tool classification: `tools.resident` / `tools.on-demand` / `tools.disabled`. */
-  tools?: CapabilitySetConfig;
-  /** Skill classification: `skills.resident` / `skills.on-demand` / `skills.disabled`. */
-  skills?: CapabilitySetConfig;
-  /**
-   * Tool names that are ALWAYS kept resident and can never be classified
-   * On-demand or Disabled. Default `[meta_search, meta_invoke]`.
-   */
-  metaTools?: string[];
-  /**
-   * Patch file holding the MCP server rows the 能力菜单 UI manages. Defaults
-   * to the home-level layer (`~/.dsh/cordis.patch.yml`) — the same file as any
-   * hand-written `@deepseek-ai/dsh-mcp-client` rows, so both are managed in one
-   * place. dsh owns the mounting; this plugin only edits the file.
-   */
-  patchFile?: string;
-  /** Skill root that UI skill registration links into. Defaults to `~/.dsh/skills`. */
-  skillsDir?: string;
-  /** UI tier moves; defaults beside `patchFile`, outside dsh's watched patch paths. */
-  stateFile?: string;
-  /** Milliseconds to coalesce tier changes before persisting them. */
-  persistDebounceMs?: number;
-}
-/** Validate and default the policy configuration. */
-declare const Config: z<Config>;
-/**
- * One capability's classification, as surfaced to a management UI.
- * `class` is the machine-facing value; `classLabel` is a human-friendly
- * display that ties the residency strategy to the model-facing relationship.
- */
-interface CapabilityClassification {
-  readonly id: string;
-  readonly kind: CapabilityKind;
-  /** Model-facing name (tool name or skill bare name). */
-  readonly name: string;
-  /** Server namespace for tools (`built-in` for harness-native tools); undefined for skills. */
-  readonly server?: string;
-  /** Skill source root label, present only for skills. */
-  readonly source?: string;
-  /**
-   * Agent preset this skill belongs to, present only for skills collected from
-   * a preset's standing scope. The management surface uses it to group preset
-   * skills and to keep "纳入管理" (which would globalise the skill) off them.
-   */
-  readonly preset?: string;
-  /**
-   * The skill's own directory on disk, present only for skills whose provider
-   * has one. The 纳入管理 confirmation shows it so the operator sees which
-   * directory is about to be linked, not just the root it came from.
-   */
-  readonly path?: string;
-  readonly class: CapabilityClass;
-  /** Human-friendly display label for the classification. */
-  readonly classLabel: string;
-  /** True when this capability is a mandatory meta tool (always Resident). */
-  readonly policySource?: string;
-  readonly mandatory: boolean;
-}
-/**
- * The `ctx.capabilityPolicy` service surface.
- */
-interface CapabilityPolicyService {
-  /** Wait for one-time migration before management reads or writes. */
-  ready(): Promise<void>;
-  /** Classify a tool by its public name (`mcp__<server>__<raw>` or meta tool). */
-  classifyTool(name: string, context?: PolicyContext): CapabilityClass;
-  /** Classify a skill by its bare name. */
-  classifySkill(name: string, context?: PolicyContext): CapabilityClass;
-  /** True when a tool is Resident (or a mandatory meta tool). */
-  isResidentTool(name: string, context?: PolicyContext): boolean;
-  /** True when a skill is Resident. */
-  isResidentSkill(name: string, context?: PolicyContext): boolean;
-  /** True when a tool is Disabled. */
-  isDisabledTool(name: string, context?: PolicyContext): boolean;
-  /** True when a skill is Disabled. */
-  isDisabledSkill(name: string, context?: PolicyContext): boolean;
-  /**
-   * True when a capability (by id and `kind`) is Disabled. `kind` disambiguates
-   * a bare name shared by a tool and a skill.
-   */
-  isDisabledCapability(id: string, kind?: CapabilityKind, context?: PolicyContext): boolean;
-  /** Tool names that are always kept Resident. */
-  metaTools(): readonly string[];
-  /** Resolve a capability's id to a class; pass `kind` to disambiguate a bare name. */
-  classifyCapability(id: string, kind?: CapabilityKind, context?: PolicyContext): CapabilityClass;
-  /** Compiled legacy global rules; use classifyCapability for a mode's effective tier. */
-  toolRules(): CompiledCapabilityRules;
-  skillRules(): CompiledCapabilityRules;
-  /** Explicit choices for a mode, or legacy global choices for an empty preset. */
-  getOverrides(preset: string): PolicyOverrides;
-  setOverrides(preset: string, changes: {
-    kind: 'tools' | 'skills' | 'servers';
-    id: string;
-    tier: CapabilityClass | null;
-  }[]): Promise<void>;
-  setModePolicies(batches: {
-    preset: string;
-    changes: PolicyEdit[];
-  }[], validate?: () => Promise<void>): Promise<void>;
-  /** Legacy global config, isolated from independent mode policies. */
-  getConfig(): Config;
-  /** Update legacy global rules; mode edits use setOverrides instead. */
-  updateConfig(partial: Partial<Config>): Promise<void>;
-  /**
-   * Classify every capability currently indexed by `ctx.capability` (the
-   * registry sibling). Returns an empty array when the registry is not mounted.
-   */
-  classifyAll(context?: PolicyContext): readonly CapabilityClassification[];
-  /** MCP servers declared in the patch file, in file order. */
-  listLocations(): Promise<McpLocation$1[]>;
-  /** Declare a new MCP server. Rejects a duplicate `serverName`. */
-  addLocation(input: McpInput$1): Promise<string>;
-  /** Remove a declared MCP server. */
-  removeLocation(id: string): Promise<boolean>;
-  /** Replace a declared server's connection config (`serverName` is immutable). */
-  updateLocation(id: string, input: McpUpdateInput$1): Promise<boolean>;
-  /** Skill entries under the user root, plus project entries the skill index knows about. */
-  listSkillLocations(): Promise<SkillLocation$1[]>;
-  /**
-   * Register a skill directory by linking it into the user root, or into
-   * `<projectRoot>/.dsh/skills` when `projectPath` names a path inside a project
-   * (the project root is derived from it the way dsh derives it). Returns the
-   * entry path actually written.
-   */
-  addSkillLocation(dir: string, projectPath?: string): Promise<string>;
-  /** Import one public GitHub skill subdirectory into a managed skill root. */
-  importSkillFromGitHub(url: string, projectPath?: string): Promise<string>;
-  /** Unregister a skill entry; `entryDir` addresses a project entry, omit it for the user root. */
-  removeSkillLocation(name: string, entryDir?: string): Promise<boolean>;
-  /** Repoint a registered skill entry at a different directory. */
-  updateSkillLocation(name: string, dir: string, entryDir?: string): Promise<boolean>;
-  dissociateGitHubSkillSource(name: string, entryDir?: string): Promise<boolean>;
-  checkSkillUpdate(name: string, entryDir?: string): Promise<SkillUpdateStatus$1>;
-  associateGitHubSkillSource(name: string, url: string, entryDir?: string): Promise<SkillUpdateStatus$1>;
-  updateSkillFromGitHub(name: string, entryDir?: string): Promise<{
-    revision: string;
-  }>;
-}
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    capabilityPolicy: CapabilityPolicyService;
-  }
-}
-//#endregion
-//#region src/preset-policy.d.ts
-interface PolicyOverrides {
-  tools: Record<string, CapabilityClass>;
-  skills: Record<string, CapabilityClass>;
-  servers: Record<string, CapabilityClass>;
-}
-type PolicyContext = Agent | string | undefined;
-//#endregion
-//#region src/policy-defaults.d.ts
-type PolicyEdit = {
-  kind: 'tools' | 'skills' | 'servers';
-  id: string;
-  tier: CapabilityClass | null;
-};
-interface SkillSyncPreview {
-  source: string;
-  targets: {
-    preset: string;
-    changes: {
-      id: string;
-      before: CapabilityClass;
-      after: CapabilityClass;
-    }[];
-    skipped: string[];
-    counts: Record<CapabilityClass, number>;
-  }[];
-  /** Exact preview fingerprint; changed policies/catalogs require another preview. */
-  revision: string;
-}
-//#endregion
-//#region src/policy-snapshot.d.ts
-declare const POLICY_SNAPSHOT_TIERS: readonly ["resident", "on-demand", "disabled"];
-type PolicySnapshotTier = (typeof POLICY_SNAPSHOT_TIERS)[number];
-/** Explicit tool and skill tiers stored for one mode, grouped by capability kind. */
-interface PolicyChoiceMaps {
-  tools: Record<string, PolicySnapshotTier>;
-  skills: Record<string, PolicySnapshotTier>;
-}
-//#endregion
 //#region src/client/remote.d.ts
 /** Explicit tier edit within one mode. */
-interface PolicyChoice {
-  kind: 'tools' | 'skills';
-  id: string;
-  tier: 'resident' | 'on-demand' | 'disabled';
-}
+type PolicyChoice = PolicyEdit;
 interface CapabilityRow {
   readonly policySource?: string;
   readonly id: string;
@@ -723,7 +427,7 @@ interface McpInput {
 }
 /** Input for editing a declared server (`serverName` is immutable). */
 type McpUpdateInput = Omit<McpInput, 'serverName'>;
-/** Typed browser calls; optional compatibility methods are selected by the UI adapter. */
+/** Typed browser calls for the current host gateway. */
 interface CapabilityPolicyMethods {
   previewSkillSync: (source: string, targets: string[]) => Promise<RemoteResult<SkillSyncPreview>>;
   syncSkills: (source: string, targets: string[], revision: string) => Promise<RemoteResult<void>>;
@@ -770,14 +474,12 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
 /** Snapshot of the management surface. */
 interface CapabilitySnapshot {
   readonly rows: readonly CapabilityRow[];
-  /** Retained for API compatibility; catalog reads do not populate diagnostics. */
-  readonly diagnostics?: CapabilityDiagnostics;
 }
 /** The Host `capabilityPolicy` remote face (generated contribution). */
-interface CapabilityPolicyRemote extends Omit<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics' | 'previewSkillSync' | 'syncSkills'>, Partial<Pick<CapabilityPolicyMethods, 'setPolicyChoices' | 'getDiagnostics' | 'previewSkillSync' | 'syncSkills'>> {}
+type CapabilityPolicyRemote = CapabilityPolicyMethods;
 //#endregion
 //#region src/client/current-preset.d.ts
-/** Narrow rc.5 sessions.list contract; mainView excludes background/subagent sessions. */
+/** Narrow sessions.list contract; mainView excludes background/subagent sessions. */
 interface SessionSource {
   getSnapshot(): {
     byId: Record<string, {

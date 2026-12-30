@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { CapabilityPolicyGateway } from '../src/server/remote.ts'
 import type { CapabilityClassification } from '../src/policy.ts'
-import type { PolicyEdit } from '../src/policy-defaults.ts'
+import type { PolicyEdit } from '../src/policy-types.ts'
 
 function fixture() {
   const ctx = new Context()

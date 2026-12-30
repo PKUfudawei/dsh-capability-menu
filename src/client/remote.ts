@@ -8,7 +8,7 @@
  * plugin mounts via `ctx.remote.$mount(...)`.
  */
 import { z } from 'zod'
-import type { SkillSyncPreview } from '../policy-defaults.ts'
+import type { PolicyEdit, SkillSyncPreview } from '../policy-types.ts'
 import type { PolicyChoiceMaps } from '../policy-snapshot.ts'
 import { CAPABILITY_RPC_METHODS, type CapabilityRpcMethod } from '../capability-rpc.ts'
 import type { RemoteResult, TypertRemoteContribution } from '@deepseek-ai/dsh-typert-protocol'
@@ -17,17 +17,13 @@ export type { CapabilityDiagnostics } from '../registry.ts'
 export type { SearchMetadata, SearchMetadataUpdate } from '../registry.ts'
 import type { SearchMetadata, SearchMetadataUpdate } from '../registry.ts'
 
-/** Create a strict codec for the DSH 0.2 protocol. */
+/** Create a strict codec for the current Typert protocol. */
 function strictCodec(typeSymbol: string, schema: { parse(value: unknown): unknown }) {
   return { mode: 'strict' as const, typeSymbol, create: () => schema }
 }
 
 /** Explicit tier edit within one mode. */
-export interface PolicyChoice {
-  kind: 'tools' | 'skills'
-  id: string
-  tier: 'resident' | 'on-demand' | 'disabled'
-}
+export type PolicyChoice = PolicyEdit
 export interface CapabilityRow {
   readonly policySource?: string
   readonly id: string
@@ -354,7 +350,7 @@ const syncPreviewSchema = z.object({
   })),
 })
 
-/** Typed browser calls; optional compatibility methods are selected by the UI adapter. */
+/** Typed browser calls for the current host gateway. */
 export interface CapabilityPolicyMethods {
   previewSkillSync: (source: string, targets: string[]) => Promise<RemoteResult<SkillSyncPreview>>
   syncSkills: (source: string, targets: string[], revision: string) => Promise<RemoteResult<void>>

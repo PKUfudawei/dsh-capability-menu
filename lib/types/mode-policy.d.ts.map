@@ -1,0 +1,1 @@
+{"version":3,"file":"mode-policy.d.ts","sourceRoot":"","sources":["../../src/mode-policy.ts"],"names":[],"mappings":"AAEA,OAAO,EAA6C,KAAK,WAAW,EAAE,KAAK,UAAU,EAAE,MAAM,mBAAmB,CAAA;AAEhH,wBAAsB,qBAAqB,CAAC,IAAI,EAAE,MAAM,EAAE,SAAS,EAAE,WAAW,CAAC,MAAM,CAAC;oBAIpE,MAAM;iBAIT,MAAM,GAAG,SAAS,QAAQ,UAAU,MAAM,MAAM;mBAKxC,WAAW,EAAE,aAAa,MAAM,OAAO,CAAC,IAAI,CAAC;GAerE"}

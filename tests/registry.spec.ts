@@ -13,7 +13,7 @@ import * as SkillFileSystem from '@deepseek-ai/dsh-skill-filesystem'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import * as registry from '../src/registry.ts'
 import * as policy from '../src/policy.ts'
-import { readMenuState, readTierState } from '../src/policy-state.ts'
+import { readMenuState, writePolicyBatch, writeSearchState } from '../src/policy-state.ts'
 
 const testSignal = new AbortController().signal
 
@@ -27,7 +27,7 @@ function agentStub(name: string) {
   return {
     id: name,
     options: {},
-    session: { header: { cwd: process.cwd() } },
+    session: { header: { cwd: process.cwd(), agentPreset: 'standard' } },
     ctx: new Context(),
     status: 'idle',
   } as never
@@ -93,13 +93,12 @@ function registerNativeTool(ctx: Context, name: string, description: string): st
 }
 
 describe('meta-registry', () => {
-  it('keeps migrated search settings and tier choices in one state file', async () => {
+  it('keeps current search settings and mode choices in one state file', async () => {
     const { mkdtemp, readdir, writeFile } = await import('node:fs/promises')
     const home = await mkdtemp(join(tmpdir(), 'dsh-registry-state-'))
     const stateFile = join(home, 'capability-menu-policy.json')
-    const legacyFile = join(home, 'capability-menu-search-metadata.json')
-    await writeFile(stateFile, JSON.stringify({ version: 1, tools: { bash: 'resident' }, skills: {} }))
-    await writeFile(legacyFile, JSON.stringify({ _settings: { summaryMaxChars: 180 } }))
+    await writePolicyBatch(stateFile, [{ preset: 'standard', changes: [{ kind: 'tools', id: 'bash', tier: 'resident' }] }])
+    await writeSearchState(stateFile, { summaryMaxChars: 180 })
     const ctx = await setup(home, { stateFile })
     registerMcpTool(ctx, 'km', 'search', 'Search the knowledge base')
     await ctx.capability.refresh()
@@ -108,10 +107,9 @@ describe('meta-registry', () => {
     await ctx.capability.updateSearchMetadata({ id: 'mcp__km__search', kind: 'tool', description: 'Find knowledge' })
     await ctx.capability.updateSummaryMaxChars(140)
     const state = await readMenuState(stateFile)
-    expect(state.tiers.tool.get('bash')).toBe('resident')
+    expect(state.modes.standard.choices.tools.bash).toBe('resident')
     expect(state.search.summaryMaxChars).toBe(140)
     expect(state.search.descriptions.get('tool:mcp__km__search')).toBe('Find knowledge')
-    expect((await readdir(home)).some(name => name.startsWith('capability-menu-search-metadata.json.migrated-'))).toBe(true)
   })
 
   it('indexes harness-native tools under the built-in pseudo-server and keeps the control plane out', async () => {
@@ -510,7 +508,8 @@ describe('meta-registry', () => {
   it('updates the live On-demand classification without re-enumerating anything', async () => {
     const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-registry-')))
     const ctx = await setup(home, { refreshDebounceMs: 5 })
-    await ctx.plugin(policy, { stateFile: '', tools: { resident: ['mcp__gongfeng__create_issue'] } })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__gongfeng__create_issue', tier: 'resident' }])
     registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue')
     registerMcpTool(ctx, 'km', 'search', 'Search the knowledge base')
 
@@ -528,19 +527,17 @@ describe('meta-registry', () => {
     listCalls = 0
 
     // A tier click changes policy without scanning preset scopes again.
-    await ctx.capabilityPolicy.updateConfig({
-      tools: { resident: ['mcp__gongfeng__create_issue'], disabled: ['mcp__km__search'] },
-    })
+    await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__gongfeng__create_issue', tier: 'resident' }, { kind: 'tools', id: 'mcp__km__search', tier: 'disabled' }])
     await wait(80)
     expect(listCalls).toBe(0)
 
-    await ctx.capabilityPolicy.updateConfig({ tools: { 'on-demand': ['mcp__km__search'] } })
+    await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__km__search', tier: 'on-demand' }])
     expect(listCalls).toBe(0)
-    expect(ctx.capabilityPolicy.classifyCapability('mcp__km__search', 'tool')).toBe('on-demand')
-    expect(ctx.capability.diagnostics().catalog).toMatchObject({ state: 'ready', count: 1 })
+    expect(ctx.capabilityPolicy.classifyCapability('mcp__km__search', 'tool', 'standard')).toBe('on-demand')
+    expect(ctx.capability.diagnostics().catalog).toMatchObject({ state: 'ready', count: 2 })
   })
 
-  it('reports an empty On-demand set from the live index', async () => {
+  it('reports an empty catalog from the live index', async () => {
     const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-registry-')))
     const ctx = await setup(home)
     await ctx.plugin(policy, { stateFile: '' })
@@ -676,14 +673,8 @@ describe('meta-registry', () => {
       watch: false,
     })
     await ctx.plugin(registry, { stateFile: '' })
-    await ctx.plugin(policy, {
-      stateFile: '',
-      tools: {
-        resident: ['mcp__gongfeng__create_issue'],
-        'on-demand': ['mcp__km__search'],
-        disabled: ['mcp__secret__read'],
-      },
-    })
+    await ctx.plugin(policy, { stateFile: '',  })
+  await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__gongfeng__create_issue', tier: 'resident' }, { kind: 'tools', id: 'mcp__km__search', tier: 'on-demand' }, { kind: 'tools', id: 'mcp__secret__read', tier: 'disabled' }])
     registerMcpTool(ctx, 'gongfeng', 'create_issue', 'Create an issue')
     // Deliberately long description: search summaries stay bounded.
     registerMcpTool(ctx, 'km', 'search', 'Search the knowledge base and return relevant documents and snippets. '.repeat(6))
@@ -691,37 +682,32 @@ describe('meta-registry', () => {
     await ctx.capability.refresh()
 
     const onDemand = () => ctx.capability.search({ maxResults: Number.MAX_SAFE_INTEGER })
-      .filter(row => ctx.capabilityPolicy.classifyCapability(row.id, row.kind) === 'on-demand')
+      .filter(row => ctx.capabilityPolicy.classifyCapability(row.id, row.kind, 'standard') === 'on-demand')
     expect(onDemand().map(row => row.id)).toEqual(['mcp__km__search'])
     expect(onDemand()[0]?.summary.length).toBeLessThanOrEqual(320)
 
-    await ctx.capabilityPolicy.updateConfig({ tools: { disabled: ['mcp__km__search'] } })
+    await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__km__search', tier: 'disabled' }])
     expect(onDemand()).toEqual([])
   })
 
-  it('persists tier changes outside the watched patch and skips unchanged writes', async () => {
+  it('persists mode changes outside the watched patch', async () => {
     const home = await import('node:fs/promises').then(fs => fs.mkdtemp(join(tmpdir(), 'dsh-registry-')))
     const { readFile, writeFile } = await import('node:fs/promises')
     const patchFile = join(home, 'cordis.patch.yml')
     const stateFile = join(home, 'capability-menu-policy.json')
     await writeFile(patchFile, '- insert: []\n', 'utf8')
     const ctx = await setup(home)
-    // Long enough that the "not written yet" check below cannot race the timer,
-    // short enough to keep this test quick.
-    await ctx.plugin(policy, { patchFile, persistDebounceMs: 150 })
+    await ctx.plugin(policy, { patchFile })
     registerMcpTool(ctx, 'km', 'search', 'Search the knowledge base')
     await ctx.capability.refresh()
 
-    await ctx.capabilityPolicy.updateConfig({ tools: { 'on-demand': ['mcp__km__search'] } })
-    // The click lands in memory immediately; only the separate state file is written.
-    expect((await readTierState(stateFile)).tool.size).toBe(0)
-    await expect.poll(async () => (await readTierState(stateFile)).tool.get('mcp__km__search'),
-      { timeout: 5_000 }).toBe('on-demand')
+    await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__km__search', tier: 'on-demand' }])
+    expect((await readMenuState(stateFile)).modes.standard.choices.tools['mcp__km__search']).toBe('on-demand')
     expect(await readFile(patchFile, 'utf8')).toBe('- insert: []\n')
 
     // Re-sending the same rules must leave the state file unchanged.
     const before = await readFile(stateFile, 'utf8')
-    await ctx.capabilityPolicy.updateConfig({ tools: { 'on-demand': ['mcp__km__search'] } })
+    await ctx.capabilityPolicy.setOverrides('standard', [{ kind: 'tools', id: 'mcp__km__search', tier: 'on-demand' }])
     await wait(250)
     expect(await readFile(stateFile, 'utf8')).toBe(before)
   })
