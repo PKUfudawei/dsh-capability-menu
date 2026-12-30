@@ -104,6 +104,14 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
     }
     setBusy(true)
     try {
+      // Include edits still waiting for the debounce or an in-flight write.
+      // A failed save must not produce an apparently complete, stale backup.
+      const queue = saves.forPreset(preset)
+      await queue.flush()
+      if (queue.dirty || queue.error !== null) {
+        setError(t('syncSaveFirst'))
+        return
+      }
       const maps = unwrap(await remote.getPolicyChoices(preset), 'capabilityPolicy.getPolicyChoices')
       setExported(createPolicySnapshot({
         pluginVersion: PLUGIN_VERSION,

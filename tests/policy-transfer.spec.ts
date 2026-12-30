@@ -121,9 +121,76 @@ describe('policy export', () => {
         skills: { writing: 'disabled' },
       },
     })
-    // Export is a read: it never goes through the save path.
+    // With no pending edits, export does not write any choices.
     expect(setPolicyChoices).not.toHaveBeenCalled()
     expect(alerts()).toEqual([])
+  })
+
+  it.each(['pending', 'in-flight'] as const)('waits for %s edits before reading the export snapshot', async phase => {
+    const stored = { tools: { 'mcp__gh__create': 'on-demand' as 'on-demand' | 'disabled' }, skills: {} }
+    let finishWrite!: () => void
+    const writeFinished = new Promise<void>(resolve => { finishWrite = resolve })
+    const setPolicyChoices = vi.fn(async () => {
+      await writeFinished
+      stored.tools['mcp__gh__create'] = 'disabled'
+      return { ok: true as const, value: undefined }
+    })
+    const getPolicyChoices = vi.fn(async () => ({ ok: true as const, value: structuredClone(stored) }))
+    const { saves } = await mount({ setPolicyChoices, getPolicyChoices })
+    const queue = saves.forPreset('cordis')
+    queue.enqueue([{ kind: 'tools', id: 'mcp__gh__create', tier: 'disabled' }])
+    const writing = phase === 'in-flight' ? queue.flush() : undefined
+
+    act(() => button('policyExport').props.onClick())
+    await settle()
+    expect(getPolicyChoices).not.toHaveBeenCalled()
+    expect(textareas()).toHaveLength(0)
+
+    finishWrite()
+    await writing
+    await settle()
+    expect(setPolicyChoices).toHaveBeenCalledExactlyOnceWith('cordis', [
+      { kind: 'tools', id: 'mcp__gh__create', tier: 'disabled' },
+    ])
+    expect(getPolicyChoices).toHaveBeenCalledExactlyOnceWith('cordis')
+    expect(JSON.parse(textareas()[0].props.value).choices.tools['mcp__gh__create']).toBe('disabled')
+    expect(queue.dirty).toBe(false)
+  })
+
+  it('blocks export when pending edits cannot be saved', async () => {
+    const setPolicyChoices = vi.fn(async () => { throw new Error('offline') })
+    const getPolicyChoices = vi.fn()
+    const { saves } = await mount({ setPolicyChoices, getPolicyChoices })
+    const queue = saves.forPreset('cordis')
+    queue.enqueue([{ kind: 'skills', id: 'writing', tier: 'resident' }])
+
+    act(() => button('policyExport').props.onClick())
+    await settle()
+    expect(setPolicyChoices).toHaveBeenCalledOnce()
+    expect(getPolicyChoices).not.toHaveBeenCalled()
+    expect(textareas()).toHaveLength(0)
+    expect(alerts().join('')).toContain('syncSaveFirst')
+    expect(button('policyCopy').props.disabled).toBe(true)
+    expect(button('policyDownload').props.disabled).toBe(true)
+    expect(queue.dirty).toBe(true)
+  })
+
+  it('does not retry failed edits in another mode when exporting the current mode', async () => {
+    const setPolicyChoices = vi.fn(async () => { throw new Error('offline') })
+    const getPolicyChoices = vi.fn(async () => ({ ok: true as const, value: { tools: {}, skills: {} } }))
+    const { saves } = await mount({ setPolicyChoices, getPolicyChoices })
+    const otherQueue = saves.forPreset('minimal')
+    otherQueue.enqueue([{ kind: 'skills', id: 'writing', tier: 'resident' }])
+    await otherQueue.flush()
+    setPolicyChoices.mockClear()
+
+    act(() => button('policyExport').props.onClick())
+    await settle()
+    expect(setPolicyChoices).not.toHaveBeenCalled()
+    expect(getPolicyChoices).toHaveBeenCalledExactlyOnceWith('cordis')
+    expect(textareas()).toHaveLength(1)
+    expect(alerts()).toEqual([])
+    expect(otherQueue.dirty).toBe(true)
   })
 
   it('reports a host failure instead of showing a partial snapshot', async () => {
