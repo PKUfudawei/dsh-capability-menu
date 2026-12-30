@@ -45,7 +45,7 @@ function describeError(error: unknown, t: CapabilitySectionInjected['t']): strin
 }
 
 /** Save a text snapshot through the browser's normal download flow. */
-function downloadJson(filename: string, text: string): void {
+export function downloadJson(filename: string, text: string): void {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') return
   const link = document.createElement('a')
   link.href = `data:application/json;charset=utf-8,${encodeURIComponent(text)}`

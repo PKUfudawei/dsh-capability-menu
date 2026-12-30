@@ -8,6 +8,7 @@ import z from '@deepseek-ai/schemastery';
 import type { ScopeKey } from '@deepseek-ai/dsh-scope';
 import type { JsonSchemaNode } from '@deepseek-ai/dsh-tools';
 import { BUILT_IN_SERVER, MCP_ID_PREFIX } from './constants.ts';
+import { type SearchSettingsData } from './search-settings-snapshot.ts';
 export { BUILT_IN_SERVER, MCP_ID_PREFIX };
 /**
  * Kinds of capability the catalog can hold.
@@ -277,6 +278,8 @@ export interface CapabilityService {
     requestRefresh(): void;
     getSearchMetadata(id: string, kind: CapabilityKind): SearchMetadata | undefined;
     updateSearchMetadata(input: SearchMetadataUpdate): Promise<void>;
+    getSearchSettings(): Promise<SearchSettingsData>;
+    importSearchSettings(input: SearchSettingsData): Promise<void>;
     summaryMaxChars(): number;
     searchSettingsEnabled(): boolean;
     updateSummaryMaxChars(value: number): Promise<void>;

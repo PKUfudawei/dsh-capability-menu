@@ -2,6 +2,10 @@ import { useCallback, useState } from 'react'
 import type { CapabilitySectionInjected } from './capability-ui.ts'
 import type { CapabilityPolicyRemote, CatalogDocs } from './catalog-client.ts'
 import { unwrap } from './catalog-client.ts'
+import { PolicyTransfer } from './PolicyTransfer.tsx'
+import { SearchSettingsTransfer } from './SearchSettingsTransfer.tsx'
+import type { CapabilityRow } from './catalog-client.ts'
+import type { PresetPolicySaves } from './preset-policy-saves.ts'
 
 export function useCatalogDocs(
   remote: CapabilityPolicyRemote,
@@ -73,9 +77,19 @@ export function useCatalogDocs(
 export function CatalogDocsDialog({
   catalog,
   t,
+  remote,
+  preset,
+  modeLabel,
+  rows,
+  saves,
 }: {
   catalog: ReturnType<typeof useCatalogDocs>
   t: CapabilitySectionInjected['t']
+  remote: CapabilityPolicyRemote
+  preset: string
+  modeLabel: string
+  rows: readonly CapabilityRow[]
+  saves: PresetPolicySaves
 }) {
   const {
     catalogDocs,
@@ -130,7 +144,12 @@ export function CatalogDocsDialog({
                 </div>
                 {catalogTab === 'policy' ? (
                   <>
-                    <p className="mc-catalog-path">{t('catalogPolicyNote')}</p>
+                    <div className="mc-catalog-toolbar">
+                      <p className="mc-catalog-path">{t('catalogPolicyNote')}</p>
+                      <div className="mc-heading-actions">
+                        <PolicyTransfer key={preset} remote={remote} preset={preset} modeLabel={modeLabel} rows={rows} saves={saves} t={t} />
+                      </div>
+                    </div>
                     <pre className="mc-preview-body">{catalogDocs.docs.policyYaml}</pre>
                   </>
                 ) : (
@@ -167,6 +186,9 @@ export function CatalogDocsDialog({
                           )}
                         {!catalogDocs.docs.searchSettingsEnabled && <span>{t('summaryLimitDisabled')}</span>}
                       </div>
+                      {catalogDocs.docs.searchSettingsEnabled && <SearchSettingsTransfer remote={remote} t={t} onImported={() => {
+                        void catalog.openCatalogDocs()
+                      }} />}
                     </div>
                     {summaryLimitError !== undefined && (
                       <p className="mc-error mc-catalog-limit-error">{summaryLimitError}</p>

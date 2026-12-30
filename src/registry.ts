@@ -15,7 +15,8 @@ import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { BUILT_IN_SERVER, MCP_ID_PREFIX } from './constants.ts'
-import { readMenuState, writeSearchState } from './policy-state.ts'
+import { mergeSearchSettings, readMenuState, writeSearchState } from './policy-state.ts'
+import { validateSearchSettings, type SearchSettingsData } from './search-settings-snapshot.ts'
 
 // Re-exported for the package's public surface (`/registry` subpath).
 export { BUILT_IN_SERVER, MCP_ID_PREFIX }
@@ -291,6 +292,8 @@ export interface CapabilityService {
   requestRefresh(): void
   getSearchMetadata(id: string, kind: CapabilityKind): SearchMetadata | undefined
   updateSearchMetadata(input: SearchMetadataUpdate): Promise<void>
+  getSearchSettings(): Promise<SearchSettingsData>
+  importSearchSettings(input: SearchSettingsData): Promise<void>
   summaryMaxChars(): number
   searchSettingsEnabled(): boolean
   updateSummaryMaxChars(value: number): Promise<void>
@@ -1026,6 +1029,26 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         ...override !== undefined ? { description: override } : {},
         maxChars: summaryMaxChars,
       }
+    },
+
+    async getSearchSettings(): Promise<SearchSettingsData> {
+      if (!searchSettingsEnabled) throw new Error('检索信息存储未启用')
+      await metadataWrite
+      return { summaryMaxChars, descriptions: Object.fromEntries([...metadata].sort(([a], [b]) => a.localeCompare(b))) }
+    },
+
+    async importSearchSettings(input: SearchSettingsData): Promise<void> {
+      if (!searchSettingsEnabled) throw new Error('检索信息存储未启用')
+      const settings = validateSearchSettings(input)
+      const commit = metadataWrite.then(async () => {
+        const search = await mergeSearchSettings(stateFile, settings)
+        summaryMaxChars = search.summaryMaxChars!
+        metadata.clear()
+        for (const [key, text] of search.descriptions) metadata.set(key, text)
+        await refresh()
+      })
+      metadataWrite = commit.then(() => undefined, () => undefined)
+      await commit
     },
 
     summaryMaxChars(): number {

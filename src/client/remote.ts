@@ -10,6 +10,7 @@
 import { z } from 'zod'
 import type { PolicyEdit, SkillSyncPreview } from '../policy-types.ts'
 import type { PolicyChoiceMaps } from '../policy-snapshot.ts'
+import type { SearchSettingsData } from '../search-settings-snapshot.ts'
 import { CAPABILITY_RPC_METHODS, type CapabilityRpcMethod } from '../capability-rpc.ts'
 import type { RemoteResult, TypertRemoteContribution } from '@deepseek-ai/dsh-typert-protocol'
 import type { CapabilityDiagnostics } from '../registry.ts'
@@ -368,6 +369,8 @@ export interface CapabilityPolicyMethods {
   getDetail: (id: string, preset?: string) => Promise<RemoteResult<ToolDetail | undefined>>
   getSearchMetadata: (id: string, kind: 'tool' | 'skill') => Promise<RemoteResult<SearchMetadata | undefined>>
   updateSearchMetadata: (input: SearchMetadataUpdate) => Promise<RemoteResult<void>>
+  getSearchSettings: () => Promise<RemoteResult<SearchSettingsData>>
+  importSearchSettings: (input: SearchSettingsData) => Promise<RemoteResult<void>>
   updateSummaryMaxChars: (value: number) => Promise<RemoteResult<void>>
   getCatalogDocs: (preset?: string) => Promise<RemoteResult<CatalogDocs>>
   listLocations: () => Promise<RemoteResult<McpLocation[]>>
@@ -510,6 +513,12 @@ export const TYPERT_REMOTE: TypertRemoteContribution = {
       },
       strictCodec('void', z.undefined()),
     ),
+    remoteDescriptor('getSearchSettings', {}, strictCodec('SearchSettingsData', z.object({
+      summaryMaxChars: z.number(), descriptions: z.record(z.string(), z.string()),
+    }))),
+    remoteDescriptor('importSearchSettings', { input: strictCodec('SearchSettingsData', z.object({
+      summaryMaxChars: z.number(), descriptions: z.record(z.string(), z.string()),
+    })) }, strictCodec('void', z.undefined())),
     remoteDescriptor(
       'updateSummaryMaxChars',
       {

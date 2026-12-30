@@ -228,6 +228,9 @@ export type CapabilityKey =
   | 'policyErrorTooLarge' | 'policyErrorInvalidJson' | 'policyErrorInvalidShape' | 'policyErrorUnknownField' | 'policyErrorInvalidSchema'
   | 'policyErrorUnsupportedVersion' | 'policyErrorInvalidPluginVersion' | 'policyErrorInvalidMode' | 'policyErrorModeMismatch'
   | 'policyErrorInvalidId' | 'policyErrorInvalidTier' | 'policyErrorTooManyChoices' | 'policyErrorMandatory'
+  | 'searchExport' | 'searchImport' | 'searchExportHelp' | 'searchImportHelp' | 'searchExportContent' | 'searchImportContent'
+  | 'searchTransferPreview' | 'searchTransferTooLarge' | 'searchTransferInvalidFile' | 'searchTransferInvalidLimit'
+  | 'searchTransferInvalidDescription' | 'searchTransferLimitConflict' | 'searchTransferChanged'
 
 export type CapabilityViewState =
   { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; snapshot: CapabilitySnapshot }

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rmdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { assertMode, emptyChoices, validateChoices, validateEdit, type PolicyChoices, type PolicyBatch } from './policy-types.ts'
+import { validateSearchSettings, type SearchSettingsData } from './search-settings-snapshot.ts'
 
 export const MENU_STATE_VERSION = 7
 export interface ModePolicy { choices: PolicyChoices }
@@ -161,5 +162,20 @@ export async function writeSearchState(
       throw new Error(`检索描述不能超过 ${search.summaryMaxChars} 个字符`)
     }
     await replaceState(file, { ...state, search })
+  })
+}
+
+/** Merge an imported search backup in one transaction with the current state. */
+export async function mergeSearchSettings(file: string, input: SearchSettingsData): Promise<SearchState> {
+  const settings = validateSearchSettings(input)
+  return withStateLock(file, async () => {
+    const state = await readMenuState(file)
+    const descriptions = new Map(state.search.descriptions)
+    for (const [key, text] of Object.entries(settings.descriptions)) descriptions.set(key, text)
+    const tooLong = [...descriptions].find(([, text]) => text.length > settings.summaryMaxChars)
+    if (tooLong) throw new Error(`Search description exceeds ${settings.summaryMaxChars} characters: ${tooLong[0]}`)
+    const search = { summaryMaxChars: settings.summaryMaxChars, descriptions }
+    await replaceState(file, { ...state, search })
+    return search
   })
 }

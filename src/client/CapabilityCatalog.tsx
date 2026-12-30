@@ -23,7 +23,6 @@ import { CatalogDocsDialog, useCatalogDocs } from './CatalogDocsDialog.tsx'
 import { LocationModal } from './LocationModal.tsx'
 import { MarkdownPreview } from './MarkdownPreview.tsx'
 import { PluginUpdateDialog, usePluginUpdate } from './PluginUpdateDialog.tsx'
-import { PolicyTransfer } from './PolicyTransfer.tsx'
 import type { PresetPolicySaves } from './preset-policy-saves.ts'
 import {
   compileNameFilter,
@@ -344,15 +343,6 @@ export function CapabilityCatalog(props: {
         <div className="mc-heading-actions">
           <button type="button" className="mc-text-btn" onClick={() => setRegisterOpen(true)}>{t('registerCapability')}</button>
           <button type="button" className="mc-text-btn" onClick={() => void openCatalogDocs()}>{t('viewCatalog')}</button>
-          <PolicyTransfer
-            key={modeContext.preset}
-            remote={remote}
-            preset={modeContext.preset}
-            modeLabel={modeName(modeContext.preset)}
-            rows={snapshot.rows}
-            saves={props.saves}
-            t={t}
-          />
           {hasUpdate ? (
             <button type="button" className="mc-text-btn mc-update-link" disabled={updatePhase === 'installing'}
               onClick={() => setUpdateDialogOpen(true)}>{t('updateToVersion', { version: updateStatus!.latest })}</button>
@@ -642,7 +632,8 @@ export function CapabilityCatalog(props: {
         />
       )}
 
-      <CatalogDocsDialog catalog={catalog} t={t} />
+      <CatalogDocsDialog catalog={catalog} t={t} remote={remote} preset={modeContext.preset}
+        modeLabel={modeName(modeContext.preset)} rows={snapshot.rows} saves={props.saves} />
     </>
   )
 }

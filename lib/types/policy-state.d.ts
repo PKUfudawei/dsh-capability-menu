@@ -1,4 +1,5 @@
 import { type PolicyChoices, type PolicyBatch } from './policy-types.ts';
+import { type SearchSettingsData } from './search-settings-snapshot.ts';
 export declare const MENU_STATE_VERSION = 7;
 export interface ModePolicy {
     choices: PolicyChoices;
@@ -26,4 +27,6 @@ export declare function writeSearchState(file: string, change: {
         readonly value?: string;
     };
 }): Promise<void>;
+/** Merge an imported search backup in one transaction with the current state. */
+export declare function mergeSearchSettings(file: string, input: SearchSettingsData): Promise<SearchState>;
 //# sourceMappingURL=policy-state.d.ts.map
