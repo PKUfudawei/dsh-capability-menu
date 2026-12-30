@@ -104,11 +104,23 @@ describe('meta-registry', () => {
     await ctx.capability.refresh()
 
     expect(ctx.capability.summaryMaxChars()).toBe(180)
-    await ctx.capability.updateSearchMetadata({ id: 'mcp__km__search', kind: 'tool', description: 'Find knowledge' })
+    const pendingDescription = ctx.capability.updateSearchMetadata({ id: 'mcp__km__search', kind: 'tool', description: 'Find knowledge' })
+    const backupDuringSave = ctx.capability.getSearchSettings()
+    await pendingDescription
+    expect((await backupDuringSave).descriptions['tool:mcp__km__search']).toBe('Find knowledge')
     await ctx.capability.updateSummaryMaxChars(140)
+    expect(await ctx.capability.getSearchSettings()).toEqual({ summaryMaxChars: 140, descriptions: {
+      'tool:mcp__km__search': 'Find knowledge',
+    } })
+    await ctx.capability.importSearchSettings({ summaryMaxChars: 150, descriptions: {
+      'skill:uninstalled': 'A saved description for later',
+    } })
+    expect((await ctx.capability.getSearchSettings()).descriptions).toEqual({
+      'tool:mcp__km__search': 'Find knowledge', 'skill:uninstalled': 'A saved description for later',
+    })
     const state = await readMenuState(stateFile)
     expect(state.modes.standard.choices.tools.bash).toBe('resident')
-    expect(state.search.summaryMaxChars).toBe(140)
+    expect(state.search.summaryMaxChars).toBe(150)
     expect(state.search.descriptions.get('tool:mcp__km__search')).toBe('Find knowledge')
   })
 

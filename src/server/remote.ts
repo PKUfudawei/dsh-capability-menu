@@ -24,6 +24,7 @@ import { basename, dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { assertMode, type PolicyEdit, type SkillSyncPreview } from '../policy-types.ts'
 import type { PolicyChoiceMaps } from '../policy-snapshot.ts'
+import type { SearchSettingsData } from '../search-settings-snapshot.ts'
 
 // The `ctx.capabilityPolicy` augmentation lives in `@daweifu/capability-menu`
 // policy.ts; a type-only `import {}` does not reliably apply it across install
@@ -178,6 +179,16 @@ export class CapabilityPolicyGateway extends TypertRemoteService {
   @Remote('updateSearchMetadata')
   async updateSearchMetadata(input: SearchMetadataUpdate): Promise<void> {
     await this.ctx.capability.updateSearchMetadata(input)
+  }
+
+  @Remote('getSearchSettings')
+  async getSearchSettings(): Promise<SearchSettingsData> {
+    return this.ctx.capability.getSearchSettings()
+  }
+
+  @Remote('importSearchSettings')
+  async importSearchSettings(input: SearchSettingsData): Promise<void> {
+    await this.ctx.capability.importSearchSettings(input)
   }
 
   @Remote('updateSummaryMaxChars')

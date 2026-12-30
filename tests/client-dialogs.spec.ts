@@ -4,8 +4,12 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import type { CapabilityPolicyRemote, CatalogDocs } from '../src/client/catalog-client.ts'
 import { CatalogDocsDialog, useCatalogDocs } from '../src/client/CatalogDocsDialog.tsx'
 import { PluginUpdateDialog, usePluginUpdate } from '../src/client/PluginUpdateDialog.tsx'
+import { createSearchSettingsSnapshot, serializeSearchSettingsSnapshot } from '../src/search-settings-snapshot.ts'
 
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({ Button: 'button' }))
+vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
+  Button: 'button', IconTriangleRightFillMedium: () => null,
+}))
+vi.mock('../src/client/capability-controls.tsx', () => ({ PLUGIN_VERSION: '0.4.1' }))
 
 const t = (key: string): string => key
 let rendered: ReactTestRenderer | undefined
@@ -31,6 +35,61 @@ function button(label: string) {
 }
 
 describe('capability dialogs', () => {
+  it('previews and imports global search settings from the catalog tab', async () => {
+    const docs: CatalogDocs = { policyYaml: 'mode: standard', summaryMaxChars: 200,
+      searchSettingsEnabled: true, onDemand: [] }
+    const importSettings = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    const remote = {
+      getCatalogDocs: async () => ({ ok: true, value: docs }),
+      getSearchSettings: async () => ({ ok: true, value: { summaryMaxChars: 200, descriptions: {} } }),
+      importSearchSettings: importSettings,
+    } as unknown as CapabilityPolicyRemote
+    let catalog!: ReturnType<typeof useCatalogDocs>
+    function Harness() {
+      catalog = useCatalogDocs(remote, t, vi.fn())
+      return createElement(CatalogDocsDialog, { catalog, t, remote, preset: 'standard',
+        modeLabel: 'Standard', rows: [], saves: {} as never })
+    }
+    await act(async () => { rendered = create(createElement(Harness)) })
+    await act(async () => { await catalog.openCatalogDocs() })
+    expect(rendered!.root.findByProps({ className: 'mc-catalog-actions' }).findAllByType('button')
+      .map(node => node.children[0])).toEqual(['policyExport', 'policyImport'])
+    act(() => button('catalogOnDemand').props.onClick())
+    expect(rendered!.root.findByProps({ className: 'mc-catalog-actions' }).findAllByType('button')
+      .map(node => node.children[0])).toEqual(['searchExport', 'searchImport'])
+    act(() => button('searchImport').props.onClick())
+    const backup = serializeSearchSettingsSnapshot(createSearchSettingsSnapshot({
+      summaryMaxChars: 160, descriptions: { 'tool:mcp__future__search': 'Custom discovery text' },
+    }))
+    act(() => rendered!.root.findByType('textarea').props.onChange({ currentTarget: { value: backup } }))
+    await act(async () => { button('policyValidate').props.onClick() })
+    expect(JSON.stringify(rendered!.toJSON())).toContain('searchTransferPreview')
+    await act(async () => { button('policyImportConfirm').props.onClick() })
+    expect(importSettings).toHaveBeenCalledWith({ summaryMaxChars: 160,
+      descriptions: { 'tool:mcp__future__search': 'Custom discovery text' } })
+  })
+
+  it('explains a stale host route without exposing the transport error', async () => {
+    const docs: CatalogDocs = { policyYaml: 'mode: standard', summaryMaxChars: 200,
+      searchSettingsEnabled: true, onDemand: [] }
+    const remote = {
+      getCatalogDocs: async () => ({ ok: true, value: docs }),
+      getSearchSettings: async () => { throw new Error('transport failure for /api/capabilityPolicy/getSearchSettings: HTTP 404') },
+    } as unknown as CapabilityPolicyRemote
+    let catalog!: ReturnType<typeof useCatalogDocs>
+    function Harness() {
+      catalog = useCatalogDocs(remote, t, vi.fn())
+      return createElement(CatalogDocsDialog, { catalog, t, remote, preset: 'standard',
+        modeLabel: 'Standard', rows: [], saves: {} as never })
+    }
+    await act(async () => { rendered = create(createElement(Harness)) })
+    await act(async () => { await catalog.openCatalogDocs() })
+    act(() => button('catalogOnDemand').props.onClick())
+    await act(async () => { button('searchExport').props.onClick() })
+    const alerts = rendered!.root.findAllByProps({ role: 'alert' })
+    expect(alerts.map(node => node.children.join(''))).toContain('searchHostRestart')
+  })
+
   it('validates and saves the catalog summary limit, then shows the returned host setting', async () => {
     let docs: CatalogDocs = {
       policyYaml: 'mode: standard',
@@ -50,7 +109,9 @@ describe('capability dialogs', () => {
     let catalog!: ReturnType<typeof useCatalogDocs>
     function Harness() {
       catalog = useCatalogDocs(remote, t, notice)
-      return createElement(CatalogDocsDialog, { catalog, t })
+      return createElement(CatalogDocsDialog, {
+        catalog, t, remote, preset: 'standard', modeLabel: 'Standard', rows: [], saves: {} as never,
+      })
     }
     await act(async () => {
       rendered = create(createElement(Harness))
@@ -59,7 +120,11 @@ describe('capability dialogs', () => {
       await catalog.openCatalogDocs()
     })
     expect(JSON.stringify(rendered!.toJSON())).toContain('mode: standard')
+    expect(button('policyExport')).toBeDefined()
+    expect(button('searchExport')).toBeUndefined()
     act(() => button('catalogOnDemand').props.onClick())
+    expect(button('policyExport')).toBeUndefined()
+    expect(button('searchExport')).toBeDefined()
     act(() => rendered!.root.findByType('input').props.onChange({ target: { value: '10' } }))
     await act(async () => {
       button('searchMetadataSave').props.onClick()

@@ -14,6 +14,7 @@ import type { McpInput, McpLocation, McpUpdateInput, SkillLocation, SkillUpdateS
 import { type SelfUpdateStatus } from './self-update.ts';
 import { type PolicyEdit, type SkillSyncPreview } from '../policy-types.ts';
 import type { PolicyChoiceMaps } from '../policy-snapshot.ts';
+import type { SearchSettingsData } from '../search-settings-snapshot.ts';
 declare module '@deepseek-ai/cordis' {
     interface Context {
         capabilityPolicy: CapabilityPolicyService;
@@ -74,6 +75,8 @@ export declare class CapabilityPolicyGateway extends TypertRemoteService {
     getDetail(id: string, preset?: string): Promise<CapabilityDetail | undefined>;
     getSearchMetadata(id: string, kind: 'tool' | 'skill'): SearchMetadata | undefined;
     updateSearchMetadata(input: SearchMetadataUpdate): Promise<void>;
+    getSearchSettings(): Promise<SearchSettingsData>;
+    importSearchSettings(input: SearchSettingsData): Promise<void>;
     updateSummaryMaxChars(value: number): Promise<void>;
     /** List a skill's directory children (one level deep; optional subpath). */
     listSkillDir(id: string, relPath?: string): Promise<SkillDirEntry[] | undefined>;

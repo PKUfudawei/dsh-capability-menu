@@ -14,6 +14,7 @@ import { PLUGIN_VERSION } from './capability-controls.tsx'
 import type { CapabilitySectionInjected } from './capability-ui.ts'
 import { unwrap, type CapabilityPolicyRemote, type CapabilityRow } from './catalog-client.ts'
 import type { PresetPolicySaves } from './preset-policy-saves.ts'
+import { TransferFileField } from './TransferFileField.tsx'
 
 type TransferDialog = 'export' | 'import' | null
 
@@ -45,7 +46,7 @@ function describeError(error: unknown, t: CapabilitySectionInjected['t']): strin
 }
 
 /** Save a text snapshot through the browser's normal download flow. */
-function downloadJson(filename: string, text: string): void {
+export function downloadJson(filename: string, text: string): void {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') return
   const link = document.createElement('a')
   link.href = `data:application/json;charset=utf-8,${encodeURIComponent(text)}`
@@ -84,6 +85,7 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
   const [status, setStatus] = useState('')
   const [exported, setExported] = useState<PolicySnapshot | null>(null)
   const [importText, setImportText] = useState('')
+  const [fileName, setFileName] = useState('')
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
 
@@ -129,6 +131,7 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
   const openImport = () => {
     setOpen('import')
     setImportText('')
+    setFileName('')
     setPreview(null)
     setError('')
     setStatus('')
@@ -146,6 +149,7 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
     setStatus('')
     setPreview(null)
     setImportText('')
+    setFileName(file.name)
     setBusy(true)
     try {
       // Limit the file before reading it; the parser also caps pasted text.
@@ -231,71 +235,68 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
     <>
       <button type="button" className="mc-text-btn" onClick={() => void openExport()}>{t('policyExport')}</button>
       <button type="button" className="mc-text-btn" onClick={openImport}>{t('policyImport')}</button>
-      {status !== '' && <span className="mc-source" role="status">{status}</span>}
+      {status !== '' && open !== 'export' && <span className="mc-transfer-inline-status" role="status">{status}</span>}
       {open === 'export' && (
         <dialog
           ref={dialogRef}
-          className="mc-sync-dialog mc-policy-dialog"
+          className="mc-sync-dialog mc-policy-dialog mc-transfer-dialog"
           aria-labelledby="mc-policy-export-title"
           onCancel={event => { if (busy) event.preventDefault(); else setOpen(null) }}
         >
-          <h2 id="mc-policy-export-title">{t('policyExportTitle', { mode: modeLabel })}</h2>
-          <p>{t('policyExportHelp')}</p>
-          <fieldset disabled={busy}>
+          <div className="mc-transfer-header">
+            <h2 id="mc-policy-export-title">{t('policyExportTitle', { mode: modeLabel })}</h2>
+            <button type="button" className="mc-transfer-close" disabled={busy} onClick={close}>{t('previewClose')}</button>
+          </div>
+          <div className="mc-transfer-body">
             {busy && exported === null && <p className="mc-empty">{t('policyExportLoading')}</p>}
             {exported !== null && (
               <>
-                <p className="mc-source">
+                <p className="mc-transfer-summary">
                   {t('policyExportSummary', {
                     mode: modeLabel,
                     tools: Object.keys(exported.choices.tools).length,
                     skills: Object.keys(exported.choices.skills).length,
                   })}
                 </p>
-                <label className="mc-policy-field">
-                  {t('policyExportContent')}
+                <div className="mc-transfer-json">
+
                   <textarea
                     className="mc-policy-text"
                     readOnly
-                    rows={12}
+                    rows={10}
                     value={exportText}
                     aria-label={t('policyExportContent')}
                     onFocus={event => event.currentTarget.select()}
                   />
-                </label>
+                </div>
               </>
             )}
-          </fieldset>
-          {error !== '' && <p className="mc-error" role="alert">{error}</p>}
-          <div className="mc-heading-actions">
-            <button type="button" disabled={busy} onClick={close}>{t('previewClose')}</button>
-            <button type="button" disabled={busy || exported === null} onClick={() => void copyExport()}>{t('policyCopy')}</button>
-            <button type="button" disabled={busy || exported === null} onClick={() => downloadJson(exportFilename(preset), exportText)}>{t('policyDownload')}</button>
+            {error !== '' && <p className="mc-error" role="alert">{error}</p>}
+            {status !== '' && <p className="mc-transfer-copy-status" role="status">{status}</p>}
+          </div>
+          <div className="mc-transfer-footer">
+            <button type="button" className="mc-transfer-secondary" disabled={busy || exported === null} onClick={() => void copyExport()}>{t('policyCopy')}</button>
+            <button type="button" className="mc-transfer-primary" disabled={busy || exported === null} onClick={() => downloadJson(exportFilename(preset), exportText)}>{t('policyDownload')}</button>
           </div>
         </dialog>
       )}
       {open === 'import' && (
         <dialog
           ref={dialogRef}
-          className="mc-sync-dialog mc-policy-dialog"
+          className="mc-sync-dialog mc-policy-dialog mc-transfer-dialog"
           aria-labelledby="mc-policy-import-title"
           onCancel={event => { if (busy) event.preventDefault(); else setOpen(null) }}
         >
-          <h2 id="mc-policy-import-title">{t('policyImportTitle', { mode: modeLabel })}</h2>
-          <p>{t('policyImportHelp')}</p>
+          <div className="mc-transfer-header">
+            <h2 id="mc-policy-import-title">{t('policyImportTitle', { mode: modeLabel })}</h2>
+            <button type="button" className="mc-transfer-close" disabled={busy} onClick={close}>{t('previewClose')}</button>
+            <p>{t('policyImportHelp')}</p>
+          </div>
           <fieldset disabled={busy}>
-            <label className="mc-policy-field">
-              {t('policyImportFile')}
-              <input
-                type="file"
-                accept=".json,application/json"
-                aria-label={t('policyImportFile')}
-                onChange={event => void readFile(event)}
-              />
-            </label>
-            <label className="mc-policy-field">
-              {t('policyImportText')}
-              <textarea
+            <TransferFileField id="mc-policy-import-file" label={t('policyImportFile')}
+              fileName={fileName} emptyLabel={t('transferNoFile')} pasteLabel={t('policyImportText')} textId="mc-policy-import-text" onChange={event => void readFile(event)} />
+            <div className="mc-policy-field">
+              <textarea id="mc-policy-import-text"
                 className="mc-policy-text"
                 rows={10}
                 value={importText}
@@ -303,12 +304,13 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
                 aria-label={t('policyImportText')}
                 onChange={event => {
                   setImportText(event.currentTarget.value)
+                  setFileName('')
                   setPreview(null)
                   setError('')
                   setStatus('')
                 }}
               />
-            </label>
+            </div>
             {preview !== null && (
               <div className="mc-policy-preview">
                 {preview.choices.length === 0 ? (
@@ -339,11 +341,10 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
             )}
             {busy && preview !== null && <p className="mc-source" role="status">{t('policyImporting')}</p>}
           </fieldset>
-          {error !== '' && <p className="mc-error" role="alert">{error}</p>}
-          <div className="mc-heading-actions">
-            <button type="button" disabled={busy} onClick={close}>{t('previewClose')}</button>
-            <button type="button" disabled={busy || importText.trim().length === 0} onClick={() => void validateImport()}>{t('policyValidate')}</button>
-            <button type="button" disabled={busy || preview === null || preview.snapshot.mode !== preset || preview.choices.length === 0} onClick={() => void confirmImport()}>{t('policyImportConfirm')}</button>
+          {error !== '' && <p className="mc-error mc-transfer-error" role="alert">{error}</p>}
+          <div className="mc-transfer-footer">
+            <button type="button" className="mc-transfer-secondary" disabled={busy || importText.trim().length === 0} onClick={() => void validateImport()}>{t('policyValidate')}</button>
+            <button type="button" className="mc-transfer-primary" disabled={busy || preview === null || preview.snapshot.mode !== preset || preview.choices.length === 0} onClick={() => void confirmImport()}>{t('policyImportConfirm')}</button>
           </div>
         </dialog>
       )}

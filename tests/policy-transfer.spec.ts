@@ -111,6 +111,7 @@ describe('policy export', () => {
     expect(getPolicyChoices).toHaveBeenCalledExactlyOnceWith('cordis')
     const textarea = textareas()[0]
     expect(textarea.props.readOnly).toBe(true)
+    expect(rendered!.root.findAllByType('details')).toHaveLength(0)
     expect(JSON.parse(textarea.props.value)).toEqual({
       schema: 'dsh-capability-menu/policy',
       version: 1,

@@ -70,7 +70,7 @@ dsh plugin --profile web remove @daweifu/capability-menu
 
 After installation, open **Settings** and select **Capability Menu** from the settings navigation to manage Tools and Skills.
 
-The **mode selector** beside the title follows the main conversation by default. Select a preset to edit its Tool and Skill tiers without switching conversations, even with no conversation open. Manual selection stays fixed until you select **Follow conversation** or reopen the panel. Each preset saves its tiers separately; new presets default to Resident.
+The **mode selector** beside the title follows the main conversation by default. Select a preset to edit its Tool and Skill tiers without switching conversations, even with no conversation open. Manual selection stays fixed until you select **Follow current conversation** or reopen the panel. Each preset saves its tiers separately; new presets default to Resident.
 
 The mode selector sits next to the **Capability Menu** title, with a short description below. **Add capability**, **Policy & catalog**, the version, and **Feedback** appear in that order beside the Tools / Skills tabs, using matching small text without button borders. When an update is available, **Update to v…** replaces the version in place and opens the update confirmation dialog. Preview limitations, name collisions, and missing descriptions are explained when the affected Skill is expanded; read failures offer an inline retry. Modes that fail to load show a short notice that expands to reveal the cause and a retry button.
 
@@ -95,7 +95,7 @@ The mode selector sits next to the **Capability Menu** title, with a short descr
 
 This chapter follows the **Policy & catalog** dialog in Capability Menu.
 
-### Exposure rules
+### Mode policy
 
 All capabilities (Tool and Skill) fall into three tiers by their **exposure level** (what the model sees in the context) and their **execution mode**:
 
@@ -116,9 +116,9 @@ Scope and exceptions:
 - **Fixed tools**: `meta_search` and `meta_invoke` remain Resident; Code Mode's `run_code` is outside this plugin's catalog and menu.
 - **MCP instructions**: When a server has tools and all are Disabled in the current mode, its shared instructions are hidden even if shared MCP resource tools remain enabled. Re-enabling any tool as Resident or On-demand restores the instructions. Resource-only servers and servers with no current tools retain their instructions; resource access remains governed by the shared resource tools' own tiers.
 
-### Skill sync
+### Copy skill tiers
 
-In a specific mode, choose **Sync skills to other modes**, select all or individual destinations, and preview tier counts, changed entries and unavailable skills before confirming. Sync copies effective source tiers, including default resident, into independent destination settings. Destination-only skills stay unchanged. All destinations save in one transaction, and changes after preview require another preview. Tool synchronization is not included.
+In a specific mode, choose **Copy skill tiers to other modes**, select all or individual destinations, and preview tier counts, changed entries and unavailable skills before confirming. This copies the effective source tiers, including default Resident, into independent destination settings. Destination-only skills stay unchanged. All destinations save in one transaction, and changes after preview require another preview. Tool tiers are not copied.
 
 ### Policy storage
 
@@ -132,7 +132,7 @@ The policy dialog lists the current mode's effective tool and skill tiers for in
 
 ### Exporting and importing a policy
 
-The current-mode area of **Policy & catalog** offers **Export policy** and **Import policy** to back up, migrate or share one mode's tool and skill tiers.
+The **Mode policy** tab in **Policy & catalog** offers **Export mode policy** and **Import mode policy** to back up or share one mode's tool and skill tiers.
 
 - **Export:** waits for the current mode's pending tier edits to save before producing a versioned, readable JSON snapshot. If saving fails, it asks you to retry instead of exporting stale choices. The snapshot includes `schema` (`dsh-capability-menu/policy`), `version` (currently 1), the plugin version `pluginVersion`, the mode identifier `mode`, and the tiers explicitly set for that mode under `choices.tools` / `choices.skills`. Always-resident tools, other modes, search descriptions, skill source paths and credentials are never exported.
 - **Import:** paste text or choose a `.json` file, then select **Validate** to preview the changes; nothing is written until you confirm. Import accepts only the current schema version and a snapshot for the current mode, and rejects unknown fields, unknown tiers, fixed resident tools and malformed input; a failed validation changes no state. A valid snapshot is applied to the current mode through the same save queue as menu tier changes; if tier edits are still failing to save, resolve them before importing. An empty snapshot has nothing to import.
@@ -143,7 +143,8 @@ The current-mode area of **Policy & catalog** offers **Export policy** and **Imp
 `meta_search` is the Agent's only search entry for On-demand Tools and Skills. **Policy & catalog → On-demand search catalog** shows summaries from the same in-memory index without generating a separate YAML file. Agent results are also filtered to capabilities available in the current session.
 
 - **Search description:** On-demand capabilities use a short provider description (up to 320 characters) by default; you can edit it in the menu. `meta_search` uses this summary for its list and keyword matching. Editing it does not change the provider definition.
-- **Description limit:** Set it under **Policy & catalog → On-demand search catalog** (minimum 20 characters). Shorten custom descriptions that exceed a lower limit before saving it.
+- **Search description length limit:** Set it under **Policy & catalog → On-demand search catalog** (minimum 20 characters). Shorten custom descriptions that exceed a lower limit before saving it.
+- **Export and import search settings:** Use the separate buttons in **On-demand search catalog**. The file contains every saved custom search description and the length limit, shared by all modes. Import validates and previews the new and replaced entries, then merges them in one write: matching IDs are replaced and other descriptions remain. If any retained description exceeds the imported limit, no settings change. Saved descriptions for Resident, Disabled, and currently unavailable capabilities are included.
 - **Search and invoke:** Use `meta_search({query})` to find a capability, `meta_search({id, kind})` to inspect its parameters, and `meta_invoke({id, kind, args})` to call or load it. Pass `force: true` to reload a Skill already loaded in the current session.
 
 ## Contributing
