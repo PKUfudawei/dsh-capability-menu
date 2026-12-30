@@ -11,6 +11,7 @@ import {
 import type { CapabilitySectionInjected } from './capability-ui.ts'
 import { unwrap, type CapabilityPolicyRemote } from './catalog-client.ts'
 import { downloadJson } from './PolicyTransfer.tsx'
+import { TransferFileField } from './TransferFileField.tsx'
 
 function describeError(failure: unknown, t: CapabilitySectionInjected['t']): string {
   if (failure instanceof SearchSettingsSnapshotError) {
@@ -19,7 +20,11 @@ function describeError(failure: unknown, t: CapabilitySectionInjected['t']): str
     if (failure.code === 'invalid-description') return t('searchTransferInvalidDescription', { id: failure.detail })
     return t('searchTransferInvalidFile')
   }
-  return failure instanceof Error ? failure.message : String(failure)
+  const message = failure instanceof Error ? failure.message : String(failure)
+  if (/HTTP 404/.test(message) && /capabilityPolicy\/(getSearchSettings|importSearchSettings)/.test(message)) {
+    return t('searchHostRestart')
+  }
+  return message
 }
 
 export function SearchSettingsTransfer({ remote, t, onImported }: {
@@ -31,6 +36,8 @@ export function SearchSettingsTransfer({ remote, t, onImported }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [text, setText] = useState('')
+  const [fileName, setFileName] = useState('')
+  const [exported, setExported] = useState<SearchSettingsSnapshot | null>(null)
   const [preview, setPreview] = useState<{ snapshot: SearchSettingsSnapshot; before: SearchSettingsData } | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { if (open !== null) dialog.current?.showModal() }, [open])
@@ -39,14 +46,17 @@ export function SearchSettingsTransfer({ remote, t, onImported }: {
     setOpen('export')
     setError('')
     setText('')
+    setExported(null)
     setBusy(true)
     try {
       const data = unwrap(await remote.getSearchSettings(), 'capabilityPolicy.getSearchSettings')
-      setText(serializeSearchSettingsSnapshot(createSearchSettingsSnapshot(data)))
+      const snapshot = createSearchSettingsSnapshot(data)
+      setExported(snapshot)
+      setText(serializeSearchSettingsSnapshot(snapshot))
     } catch (failure) { setError(describeError(failure, t)) }
     finally { setBusy(false) }
   }
-  const importSettings = () => { setOpen('import'); setText(''); setPreview(null); setError('') }
+  const importSettings = () => { setOpen('import'); setText(''); setFileName(''); setPreview(null); setError('') }
   const readFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget
     const file = input.files?.[0]
@@ -54,13 +64,15 @@ export function SearchSettingsTransfer({ remote, t, onImported }: {
     setPreview(null)
     setError('')
     setText('')
+    setFileName(file.name)
+    setBusy(true)
     try {
       if (file.size > 4 * SEARCH_SETTINGS_MAX_CHARS) throw new Error(t('searchTransferTooLarge'))
       const content = await file.text()
       if (content.length > SEARCH_SETTINGS_MAX_CHARS) throw new Error(t('searchTransferTooLarge'))
       setText(content)
     } catch (failure) { setError(describeError(failure, t)) }
-    finally { input.value = '' }
+    finally { input.value = ''; setBusy(false) }
   }
   const validateImport = async () => {
     setBusy(true)
@@ -95,30 +107,45 @@ export function SearchSettingsTransfer({ remote, t, onImported }: {
   const added = preview ? Object.keys(preview.snapshot.descriptions).filter(key => !Object.hasOwn(preview.before.descriptions, key)).length : 0
   const overwritten = preview ? Object.keys(preview.snapshot.descriptions).filter(key => Object.hasOwn(preview.before.descriptions, key) && preview.before.descriptions[key] !== preview.snapshot.descriptions[key]).length : 0
   return <>
-    <div className="mc-heading-actions">
-      <button type="button" className="mc-text-btn" onClick={() => void exportSettings()}>{t('searchExport')}</button>
-      <button type="button" className="mc-text-btn" onClick={importSettings}>{t('searchImport')}</button>
-    </div>
-    {open && <dialog ref={dialog} className="mc-sync-dialog mc-policy-dialog"
+    <button type="button" className="mc-text-btn" onClick={() => void exportSettings()}>{t('searchExport')}</button>
+    <button type="button" className="mc-text-btn" onClick={importSettings}>{t('searchImport')}</button>
+    {open && <dialog ref={dialog} className="mc-sync-dialog mc-policy-dialog mc-transfer-dialog"
       aria-label={t(open === 'export' ? 'searchExport' : 'searchImport')}
       onCancel={event => { if (busy) event.preventDefault(); else setOpen(null) }}>
-      <h2>{t(open === 'export' ? 'searchExport' : 'searchImport')}</h2>
-      <p>{t(open === 'export' ? 'searchExportHelp' : 'searchImportHelp')}</p>
-      {open === 'import' && <label className="mc-policy-field">{t('policyImportFile')}
-        <input type="file" accept=".json,application/json" onChange={event => void readFile(event)} />
-      </label>}
-      <label className="mc-policy-field">{t(open === 'export' ? 'searchExportContent' : 'searchImportContent')}
-        <textarea className="mc-policy-text" rows={12} value={text} readOnly={open === 'export'}
-          onChange={event => { setText(event.currentTarget.value); setPreview(null); setError('') }} />
-      </label>
-      {preview && <p className="mc-source">{t('searchTransferPreview', {
-        added, overwritten, limit: preview.snapshot.summaryMaxChars,
-      })}</p>}
-      {error && <p className="mc-error" role="alert">{error}</p>}
-      <div className="mc-heading-actions">
-        <button type="button" disabled={busy} onClick={() => setOpen(null)}>{t('previewClose')}</button>
+      <div className="mc-transfer-header">
+        <h2>{t(open === 'export' ? 'searchExport' : 'searchImport')}</h2>
+        <button type="button" className="mc-transfer-close" disabled={busy} onClick={() => setOpen(null)}>{t('previewClose')}</button>
+        {open === 'import' && <p>{t('searchImportHelp')}</p>}
+      </div>
+      <fieldset className="mc-transfer-body" disabled={busy}>
         {open === 'export' ? <>
-          <button type="button" disabled={busy || !text} onClick={() => {
+          {busy && <p className="mc-empty">{t('searchExportLoading')}</p>}
+          {exported && <>
+            <p className="mc-transfer-summary">{t('searchExportSummary', {
+              count: Object.keys(exported.descriptions).length, limit: exported.summaryMaxChars,
+            })}</p>
+            <details className="mc-transfer-json">
+              <summary>{t('searchExportContent')}</summary>
+              <textarea className="mc-policy-text" rows={10} value={text} readOnly
+                aria-label={t('searchExportContent')} onFocus={event => event.currentTarget.select()} />
+            </details>
+          </>}
+        </> : <>
+          <TransferFileField id="mc-search-import-file" label={t('policyImportFile')}
+            fileName={fileName} emptyLabel={t('transferNoFile')} onChange={event => void readFile(event)} />
+          <label className="mc-policy-field">{t('searchImportContent')}
+            <textarea className="mc-policy-text" rows={9} value={text}
+              onChange={event => { setText(event.currentTarget.value); setFileName(''); setPreview(null); setError('') }} />
+          </label>
+          {preview && <p className="mc-transfer-summary">{t('searchTransferPreview', {
+            added, overwritten, limit: preview.snapshot.summaryMaxChars,
+          })}</p>}
+        </>}
+        {error && <p className="mc-error" role="alert">{error}</p>}
+      </fieldset>
+      <div className="mc-transfer-footer">
+        {open === 'export' ? <>
+          <button type="button" className="mc-transfer-secondary" disabled={busy || !exported} onClick={() => {
             void (async () => {
               try {
                 if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) throw new Error(t('policyCopyFailed'))
@@ -126,10 +153,10 @@ export function SearchSettingsTransfer({ remote, t, onImported }: {
               } catch (failure) { setError(describeError(failure, t)) }
             })()
           }}>{t('policyCopy')}</button>
-          <button type="button" disabled={busy || !text} onClick={() => downloadJson('capability-menu-search-settings.json', text)}>{t('policyDownload')}</button>
+          <button type="button" className="mc-transfer-primary" disabled={busy || !exported} onClick={() => downloadJson('capability-menu-search-settings.json', text)}>{t('policyDownload')}</button>
         </> : <>
-          <button type="button" disabled={busy || !text.trim()} onClick={() => void validateImport()}>{t('policyValidate')}</button>
-          <button type="button" disabled={busy || !preview} onClick={() => void confirmImport()}>{t('policyImportConfirm')}</button>
+          <button type="button" className="mc-transfer-secondary" disabled={busy || !text.trim()} onClick={() => void validateImport()}>{t('policyValidate')}</button>
+          <button type="button" className="mc-transfer-primary" disabled={busy || !preview} onClick={() => void confirmImport()}>{t('policyImportConfirm')}</button>
         </>}
       </div>
     </dialog>}

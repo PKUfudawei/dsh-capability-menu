@@ -231,6 +231,7 @@ export type CapabilityKey =
   | 'searchExport' | 'searchImport' | 'searchExportHelp' | 'searchImportHelp' | 'searchExportContent' | 'searchImportContent'
   | 'searchTransferPreview' | 'searchTransferTooLarge' | 'searchTransferInvalidFile' | 'searchTransferInvalidLimit'
   | 'searchTransferInvalidDescription' | 'searchTransferLimitConflict' | 'searchTransferChanged'
+  | 'searchExportLoading' | 'searchExportSummary' | 'searchHostRestart' | 'transferNoFile'
 
 export type CapabilityViewState =
   { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; snapshot: CapabilitySnapshot }

@@ -42,7 +42,9 @@ const CAPABILITY_MENU_CSS = `
 .mc-catalog-btn:hover{border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-interactive-bg-hover)}
 /* 忙碌态靠变淡表示，而不是换文案：换文案会改按钮宽度，把这行挤到第二行。 */
 .mc-catalog-btn:disabled{cursor:default;opacity:.6}
-.mc-catalog-tabs{padding:8px 16px 0}
+.mc-catalog-tabs{padding:8px 16px 0;justify-content:space-between;gap:8px 20px;flex-wrap:wrap}
+.mc-catalog-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-left:auto;padding-bottom:5px;position:relative}
+.mc-transfer-inline-status{position:absolute;top:100%;right:0;z-index:1;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary)}
 .mc-catalog-toolbar{display:flex;align-items:center;gap:12px;padding:8px 16px 0;min-width:0}
 .mc-catalog-toolbar .mc-catalog-path{flex:1 1 auto;min-width:0;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mc-summary-setting{display:flex;align-items:center;gap:8px;flex:none;font-size:12px;color:var(--dsw-alias-label-secondary)}
@@ -211,11 +213,34 @@ body[data-ds-dark-theme] .mc-count--disabled{color:#b8abad}
 .mc-frontmatter th{width:130px;font-weight:500;color:var(--dsw-alias-label-secondary)}
 .mc-frontmatter td{color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;white-space:pre-wrap}
 .mc-preview-hint{padding:16px;text-align:center;font-size:13px;color:var(--dsw-alias-label-tertiary)}
-/* 策略导出/导入：单列表单，文本框用等宽字体展示 JSON 快照。 */
-.mc-policy-dialog fieldset{flex-direction:column;flex-wrap:nowrap;align-items:stretch}
-.mc-policy-field{display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;font-size:13px;color:var(--dsw-alias-label-primary)}
-.mc-policy-text{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:7px 9px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);color:inherit;font-family:var(--dsw-font-markdown-code-block-font-family);font-size:12px;line-height:18px}
+/* Two transfer dialogs share the same compact form layout. */
+.mc-transfer-dialog{width:min(560px,calc(100vw - 32px));padding:0;overflow:auto}
+.mc-transfer-header{position:relative;padding:20px 24px 16px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.mc-transfer-dialog .mc-transfer-header h2{margin:0;padding-right:72px;font-size:17px;line-height:24px}
+.mc-transfer-dialog .mc-transfer-close{position:absolute;top:16px;right:20px;border:0;background:transparent;color:var(--dsw-alias-label-secondary)}
+.mc-transfer-header p{margin:7px 0 0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
+.mc-transfer-body,.mc-transfer-dialog fieldset{display:flex;flex-direction:column;align-items:stretch;gap:16px;margin:0;padding:20px 24px;border:0;min-width:0}
+.mc-transfer-body .mc-empty{margin:0}
+.mc-transfer-summary{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.mc-transfer-json{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.mc-transfer-json summary{cursor:pointer;padding:4px 0;list-style:disclosure-closed}
+.mc-transfer-json[open] summary{list-style:disclosure-open}
+.mc-transfer-json .mc-policy-text{margin-top:8px;max-height:280px}
+.mc-transfer-file-row{display:flex;align-items:center;gap:10px;min-width:0}
+.mc-transfer-file-input{position:absolute;width:1px;height:1px;opacity:0;clip-path:inset(50%)}
+.mc-transfer-dialog .mc-transfer-file-button{display:inline-flex;align-items:center;flex:none;padding:6px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);font-size:13px;line-height:20px;cursor:pointer}
+.mc-transfer-file-input:focus-visible+.mc-transfer-file-button{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+.mc-transfer-file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:12px}
+.mc-transfer-dialog .mc-policy-field{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;font-size:13px;color:var(--dsw-alias-label-secondary)}
+.mc-policy-text{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-markdown-code-block-font-family);font-size:12px;line-height:18px}
+.mc-transfer-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 24px;border-top:1px solid var(--dsw-alias-border-l1)}
+.mc-transfer-dialog .mc-transfer-secondary:not(:disabled){border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary)}
+.mc-transfer-dialog .mc-transfer-primary:not(:disabled){background:var(--dsw-alias-state-business-primary);border-color:var(--dsw-alias-state-business-primary);color:#fff}
+.mc-transfer-error{margin:0 24px 16px;font-size:12px;overflow-wrap:anywhere}
+.mc-transfer-body .mc-error{margin:0}
+.mc-transfer-copy-status{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px}
 .mc-policy-preview{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:20px}
+.mc-policy-preview{padding:12px 14px;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}
 .mc-policy-preview p{margin:0}
 .mc-policy-preview ul{margin:0;padding-left:18px;max-height:180px;overflow:auto;font-size:12px;line-height:18px}
 `

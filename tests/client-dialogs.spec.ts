@@ -52,7 +52,11 @@ describe('capability dialogs', () => {
     }
     await act(async () => { rendered = create(createElement(Harness)) })
     await act(async () => { await catalog.openCatalogDocs() })
+    expect(rendered!.root.findByProps({ className: 'mc-catalog-actions' }).findAllByType('button')
+      .map(node => node.children[0])).toEqual(['policyExport', 'policyImport'])
     act(() => button('catalogOnDemand').props.onClick())
+    expect(rendered!.root.findByProps({ className: 'mc-catalog-actions' }).findAllByType('button')
+      .map(node => node.children[0])).toEqual(['searchExport', 'searchImport'])
     act(() => button('searchImport').props.onClick())
     const backup = serializeSearchSettingsSnapshot(createSearchSettingsSnapshot({
       summaryMaxChars: 160, descriptions: { 'tool:mcp__future__search': 'Custom discovery text' },
@@ -63,6 +67,27 @@ describe('capability dialogs', () => {
     await act(async () => { button('policyImportConfirm').props.onClick() })
     expect(importSettings).toHaveBeenCalledWith({ summaryMaxChars: 160,
       descriptions: { 'tool:mcp__future__search': 'Custom discovery text' } })
+  })
+
+  it('explains a stale host route without exposing the transport error', async () => {
+    const docs: CatalogDocs = { policyYaml: 'mode: standard', summaryMaxChars: 200,
+      searchSettingsEnabled: true, onDemand: [] }
+    const remote = {
+      getCatalogDocs: async () => ({ ok: true, value: docs }),
+      getSearchSettings: async () => { throw new Error('transport failure for /api/capabilityPolicy/getSearchSettings: HTTP 404') },
+    } as unknown as CapabilityPolicyRemote
+    let catalog!: ReturnType<typeof useCatalogDocs>
+    function Harness() {
+      catalog = useCatalogDocs(remote, t, vi.fn())
+      return createElement(CatalogDocsDialog, { catalog, t, remote, preset: 'standard',
+        modeLabel: 'Standard', rows: [], saves: {} as never })
+    }
+    await act(async () => { rendered = create(createElement(Harness)) })
+    await act(async () => { await catalog.openCatalogDocs() })
+    act(() => button('catalogOnDemand').props.onClick())
+    await act(async () => { button('searchExport').props.onClick() })
+    const alerts = rendered!.root.findAllByProps({ role: 'alert' })
+    expect(alerts.map(node => node.children.join(''))).toContain('searchHostRestart')
   })
 
   it('validates and saves the catalog summary limit, then shows the returned host setting', async () => {

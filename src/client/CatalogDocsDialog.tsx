@@ -141,15 +141,19 @@ export function CatalogDocsDialog({
                       {t('catalogOnDemand')}
                     </button>
                   </div>
+                  <div className="mc-catalog-actions">
+                    {catalogTab === 'policy' ? (
+                      <PolicyTransfer key={preset} remote={remote} preset={preset} modeLabel={modeLabel} rows={rows} saves={saves} t={t} />
+                    ) : catalogDocs.docs.searchSettingsEnabled ? (
+                      <SearchSettingsTransfer remote={remote} t={t} onImported={() => {
+                        void catalog.openCatalogDocs()
+                      }} />
+                    ) : null}
+                  </div>
                 </div>
                 {catalogTab === 'policy' ? (
                   <>
-                    <div className="mc-catalog-toolbar">
-                      <p className="mc-catalog-path">{t('catalogPolicyNote')}</p>
-                      <div className="mc-heading-actions">
-                        <PolicyTransfer key={preset} remote={remote} preset={preset} modeLabel={modeLabel} rows={rows} saves={saves} t={t} />
-                      </div>
-                    </div>
+                    <p className="mc-catalog-path">{t('catalogPolicyNote')}</p>
                     <pre className="mc-preview-body">{catalogDocs.docs.policyYaml}</pre>
                   </>
                 ) : (
@@ -186,9 +190,6 @@ export function CatalogDocsDialog({
                           )}
                         {!catalogDocs.docs.searchSettingsEnabled && <span>{t('summaryLimitDisabled')}</span>}
                       </div>
-                      {catalogDocs.docs.searchSettingsEnabled && <SearchSettingsTransfer remote={remote} t={t} onImported={() => {
-                        void catalog.openCatalogDocs()
-                      }} />}
                     </div>
                     {summaryLimitError !== undefined && (
                       <p className="mc-error mc-catalog-limit-error">{summaryLimitError}</p>
