@@ -220,6 +220,14 @@ export type CapabilityKey =
   | 'pluginNonRegistrySource'
   | 'pluginProfileUnavailable'
   | 'pluginUpdateFailed'
+  | 'policyExport' | 'policyImport' | 'policyExportTitle' | 'policyExportHelp' | 'policyExportLoading' | 'policyExportContent' | 'policyExportSummary'
+  | 'policyCopy' | 'policyCopyDone' | 'policyCopyFailed' | 'policyDownload' | 'policyUnavailable'
+  | 'policyImportTitle' | 'policyImportHelp' | 'policyImportFile' | 'policyImportText' | 'policyImportPlaceholder' | 'policyFileReadFailed'
+  | 'policyValidate' | 'policyImportConfirm' | 'policyImportPreview' | 'policyImportMergeNote' | 'policyImportDetails' | 'policyImportEmpty'
+  | 'policyImportDone' | 'policyImporting'
+  | 'policyErrorTooLarge' | 'policyErrorInvalidJson' | 'policyErrorInvalidShape' | 'policyErrorUnknownField' | 'policyErrorInvalidSchema'
+  | 'policyErrorUnsupportedVersion' | 'policyErrorInvalidPluginVersion' | 'policyErrorInvalidMode' | 'policyErrorModeMismatch'
+  | 'policyErrorInvalidId' | 'policyErrorInvalidTier' | 'policyErrorTooManyChoices' | 'policyErrorMandatory'
 
 export type CapabilityViewState =
   { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; snapshot: CapabilitySnapshot }

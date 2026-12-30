@@ -23,6 +23,8 @@ import { CatalogDocsDialog, useCatalogDocs } from './CatalogDocsDialog.tsx'
 import { LocationModal } from './LocationModal.tsx'
 import { MarkdownPreview } from './MarkdownPreview.tsx'
 import { PluginUpdateDialog, usePluginUpdate } from './PluginUpdateDialog.tsx'
+import { PolicyTransfer } from './PolicyTransfer.tsx'
+import type { PresetPolicySaves } from './preset-policy-saves.ts'
 import {
   compileNameFilter,
   countByClass,
@@ -39,6 +41,8 @@ export function CapabilityCatalog(props: {
   presetPicker?: ReactElement
   remote: CapabilityPolicyRemote
   snapshot: CapabilitySnapshot
+  /** Per-mode save queues; export/import reuses the current mode's queue. */
+  saves: PresetPolicySaves
   diagnostics: import('./catalog-client.ts').CapabilityDiagnostics | null
   openServers: ReadonlySet<string>
   busy: boolean
@@ -69,7 +73,8 @@ export function CapabilityCatalog(props: {
     onRefreshMcp,
     onNotice,
   } = props
-  const modeName = useContext(CapabilityModeContext)!.modeName
+  const modeContext = useContext(CapabilityModeContext)!
+  const modeName = modeContext.modeName
   const pluginUpdate = usePluginUpdate(remote)
   const { updateStatus, updatePhase, setUpdateDialogOpen } = pluginUpdate
   /** Name filter, shared by both tabs: it narrows whichever list is shown. */
@@ -339,6 +344,15 @@ export function CapabilityCatalog(props: {
         <div className="mc-heading-actions">
           <button type="button" className="mc-text-btn" onClick={() => setRegisterOpen(true)}>{t('registerCapability')}</button>
           <button type="button" className="mc-text-btn" onClick={() => void openCatalogDocs()}>{t('viewCatalog')}</button>
+          <PolicyTransfer
+            key={modeContext.preset}
+            remote={remote}
+            preset={modeContext.preset}
+            modeLabel={modeName(modeContext.preset)}
+            rows={snapshot.rows}
+            saves={props.saves}
+            t={t}
+          />
           {hasUpdate ? (
             <button type="button" className="mc-text-btn mc-update-link" disabled={updatePhase === 'installing'}
               onClick={() => setUpdateDialogOpen(true)}>{t('updateToVersion', { version: updateStatus!.latest })}</button>
