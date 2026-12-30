@@ -294,10 +294,9 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
           </div>
           <fieldset disabled={busy}>
             <TransferFileField id="mc-policy-import-file" label={t('policyImportFile')}
-              fileName={fileName} emptyLabel={t('transferNoFile')} onChange={event => void readFile(event)} />
-            <label className="mc-policy-field">
-              {t('policyImportText')}
-              <textarea
+              fileName={fileName} emptyLabel={t('transferNoFile')} pasteLabel={t('policyImportText')} textId="mc-policy-import-text" onChange={event => void readFile(event)} />
+            <div className="mc-policy-field">
+              <textarea id="mc-policy-import-text"
                 className="mc-policy-text"
                 rows={10}
                 value={importText}
@@ -311,7 +310,7 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
                   setStatus('')
                 }}
               />
-            </label>
+            </div>
             {preview !== null && (
               <div className="mc-policy-preview">
                 {preview.choices.length === 0 ? (

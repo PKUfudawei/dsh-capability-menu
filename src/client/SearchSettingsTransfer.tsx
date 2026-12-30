@@ -132,11 +132,11 @@ export function SearchSettingsTransfer({ remote, t, onImported }: {
           </>}
         </> : <>
           <TransferFileField id="mc-search-import-file" label={t('policyImportFile')}
-            fileName={fileName} emptyLabel={t('transferNoFile')} onChange={event => void readFile(event)} />
-          <label className="mc-policy-field">{t('searchImportContent')}
-            <textarea className="mc-policy-text" rows={9} value={text}
+            fileName={fileName} emptyLabel={t('transferNoFile')} pasteLabel={t('searchImportContent')} textId="mc-search-import-text" onChange={event => void readFile(event)} />
+          <div className="mc-policy-field">
+            <textarea id="mc-search-import-text" className="mc-policy-text" rows={9} value={text}
               onChange={event => { setText(event.currentTarget.value); setFileName(''); setPreview(null); setError('') }} />
-          </label>
+          </div>
           {preview && <p className="mc-transfer-summary">{t('searchTransferPreview', {
             added, overwritten, limit: preview.snapshot.summaryMaxChars,
           })}</p>}
