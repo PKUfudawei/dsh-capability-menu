@@ -54,6 +54,9 @@ export function apply(ctx: ClientContext): void {
     followSession: '跟随当前会话',
     currentPreset: '跟随当前会话 · {preset}',
     waitingPreset: '请选择可用模式，或打开会话后选择「跟随当前会话」。',
+    loadingModes: '正在加载模式…',
+    loadingSessionMode: '正在等待当前会话的模式，也可以手动选择模式。',
+    modeListFailed: '模式列表加载失败。',
     policySourceLabel: '策略来源：{source}',
     presetSaveFailed: '「{preset}」的档位未保存，请重试。',
     policySavePending: '正在保存档位…',
@@ -310,6 +313,9 @@ export function apply(ctx: ClientContext): void {
     currentPreset: 'Follow current conversation · {preset}',
     policySourceLabel: 'Policy source: {source}',
     waitingPreset: 'Select an available mode, or open a conversation and choose “Follow current conversation”.',
+    loadingModes: 'Loading modes…',
+    loadingSessionMode: 'Waiting for the current conversation’s mode. You can also select a mode manually.',
+    modeListFailed: 'Could not load the mode list.',
     presetSaveFailed: 'Tier changes for “{preset}” have not been saved. Please retry.',
     policySavePending: 'Saving tiers…',
     skillCheckAllHint: 'Check global or project skills matching the current search, across source tabs',
@@ -634,6 +640,9 @@ export function apply(ctx: ClientContext): void {
       for (const dispose of disposers) dispose()
     }
   }
+
+  // Warm the roster as soon as the client plugin mounts, before opening settings.
+  void modeNames.load()
 
   const injected = (): CapabilitySectionInjected => {
     return {

@@ -8,6 +8,8 @@ export class ModeNames {
   private listeners = new Set<() => void>()
   private version = 0
   private loading: Promise<void> | undefined
+  status: 'idle' | 'loading' | 'ready' | 'error' = 'idle'
+  private notify() { this.version++; for (const listener of this.listeners) listener() }
   constructor(private read: () => Promise<readonly PresetDisplaySource[]>, private t: (key: BuiltInPresetCopyKey) => string) {}
   getSnapshot = (): number => this.version
   subscribe = (listener: () => void): (() => void) => {
@@ -24,11 +26,13 @@ export class ModeNames {
   }
   load = (): Promise<void> => {
     if (this.loading) return this.loading
+    this.status = 'loading'
+    this.notify()
     this.loading = this.read().then(rows => {
       this.rows = new Map(rows.map(row => [row.id, row]))
-      this.version++
-      for (const listener of this.listeners) listener()
-    }).catch(error => { console.warn('[capability-menu] mode names unavailable:', error) })
+      this.status = 'ready'
+      this.notify()
+    }).catch(error => { this.status = 'error'; this.notify(); console.warn('[capability-menu] mode names unavailable:', error) })
       .finally(() => { this.loading = undefined })
     return this.loading
   }

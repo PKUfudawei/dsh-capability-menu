@@ -29,7 +29,7 @@ export function CapabilitySection(props: CapabilitySectionProps): ReactElement {
 function SessionCapabilitySection(props: CapabilitySectionProps & { remote: CapabilityPolicyRemote }): ReactElement {
   useSyncExternalStore(props.modeNames.subscribe, props.modeNames.getSnapshot, props.modeNames.getSnapshot)
   useEffect(() => {
-    void props.modeNames.load()
+    if (props.modeNames.status !== 'ready') void props.modeNames.load()
     return props.subscribeSignals(() => {
       void props.modeNames.load()
     })
@@ -74,7 +74,13 @@ function SessionCapabilitySection(props: CapabilitySectionProps & { remote: Capa
       {preset === null ? (
         <>
           <div className="mc-heading-row"><h2 className="mc-heading">{props.t('title')}</h2>{presetPicker}</div>
-          <p className="mc-empty">{props.t('waitingPreset')}</p>
+          <p className="mc-empty" role="status">{props.t(
+            props.modeNames.status === 'idle' || props.modeNames.status === 'loading' ? 'loadingModes'
+              : props.modeNames.status === 'error' ? 'modeListFailed'
+                : ids.length > 0 ? 'loadingSessionMode' : 'waitingPreset',
+          )}</p>
+          {props.modeNames.status === 'error' && <button type="button" className="mc-text-btn"
+            onClick={() => void props.modeNames.load()}>{props.t('retry')}</button>}
         </>
       ) : (
         <ModeCapabilitySection key={selected ? 'manual:' + selected : binding!} {...props} preset={preset} presetPicker={presetPicker} />

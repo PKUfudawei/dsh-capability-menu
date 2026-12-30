@@ -30,7 +30,7 @@ export type CapabilityKey =
   | 'followSession'
   | 'currentPreset'
   | 'policySourceLabel'
-  | 'waitingPreset'
+  | 'waitingPreset' | 'loadingModes' | 'loadingSessionMode' | 'modeListFailed'
   | 'presetSaveFailed'
   | 'groupCycleHint'
   | 'nav'

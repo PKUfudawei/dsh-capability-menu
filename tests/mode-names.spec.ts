@@ -8,7 +8,11 @@ describe('host mode names', () => {
     const hostCopy = (key: string) => ({ zh: { presetStandardName: '标准模式', presetCordisName: '创造模式' }, en: { presetStandardName: 'Standard mode', presetCordisName: 'Creator mode' } }[language] as Record<string, string>)[key] ?? key
     const names = new ModeNames(async () => [{ id: 'standard' }, { id: 'cordis' }, { id: 'team', name: 'Team workflow' }, { id: 'unnamed' }], hostCopy)
     expect(names.name('standard')).toBe('standard')
-    await names.load()
+    expect(names.status).toBe('idle')
+    const loading = names.load()
+    expect(names.status).toBe('loading')
+    await loading
+    expect(names.status).toBe('ready')
     expect(names.name('standard')).toBe('标准模式')
     expect(names.name('cordis')).toBe('创造模式')
     language = 'en'
@@ -27,6 +31,7 @@ describe('host mode names', () => {
     try {
       await names.load(); await names.load()
       expect(names.name('team')).toBe('First')
+      expect(names.status).toBe('error')
       await names.load()
       expect(names.name('team')).toBe('Second')
     } finally { warn.mockRestore() }
