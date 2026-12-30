@@ -223,9 +223,7 @@ body[data-ds-dark-theme] .mc-count--disabled{color:#b8abad}
 .mc-transfer-body .mc-empty{margin:0}
 .mc-transfer-summary{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
 .mc-transfer-json{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.mc-transfer-json summary{cursor:pointer;padding:4px 0;list-style:disclosure-closed}
-.mc-transfer-json[open] summary{list-style:disclosure-open}
-.mc-transfer-json .mc-policy-text{margin-top:8px;max-height:280px}
+.mc-transfer-json .mc-policy-text{display:block;margin:0;padding:0;border:0;border-radius:0;background:transparent;max-height:280px;overflow:auto;resize:none}
 .mc-transfer-file-row{display:flex;align-items:center;gap:10px;min-width:0}
 .mc-transfer-file-input{position:absolute;width:1px;height:1px;opacity:0;clip-path:inset(50%)}
 .mc-transfer-dialog .mc-transfer-file-button{display:inline-flex;align-items:center;flex:none;padding:6px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-1);font-size:13px;line-height:20px;cursor:pointer}

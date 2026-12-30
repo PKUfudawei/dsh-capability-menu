@@ -258,8 +258,8 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
                     skills: Object.keys(exported.choices.skills).length,
                   })}
                 </p>
-                <details className="mc-transfer-json">
-                  <summary>{t('policyExportContent')}</summary>
+                <div className="mc-transfer-json">
+
                   <textarea
                     className="mc-policy-text"
                     readOnly
@@ -268,7 +268,7 @@ export function PolicyTransfer({ remote, preset, modeLabel, rows, saves, t }: {
                     aria-label={t('policyExportContent')}
                     onFocus={event => event.currentTarget.select()}
                   />
-                </details>
+                </div>
               </>
             )}
             {error !== '' && <p className="mc-error" role="alert">{error}</p>}

@@ -124,11 +124,11 @@ export function SearchSettingsTransfer({ remote, t, onImported }: {
             <p className="mc-transfer-summary">{t('searchExportSummary', {
               count: Object.keys(exported.descriptions).length, limit: exported.summaryMaxChars,
             })}</p>
-            <details className="mc-transfer-json">
-              <summary>{t('searchExportContent')}</summary>
+            <div className="mc-transfer-json">
+
               <textarea className="mc-policy-text" rows={10} value={text} readOnly
                 aria-label={t('searchExportContent')} onFocus={event => event.currentTarget.select()} />
-            </details>
+            </div>
           </>}
         </> : <>
           <TransferFileField id="mc-search-import-file" label={t('policyImportFile')}
